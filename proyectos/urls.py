@@ -45,6 +45,7 @@ urlpatterns = [
     path("proyecto/<int:id>/reactivar_finalizado/", views.reactivar_proyecto_finalizado, name="reactivar_proyecto_finalizado"),
     path("proyecto/<int:id>/borrar_finalizado/", views.borrar_proyecto_finalizado, name="borrar_proyecto_finalizado"),
     path("proyecto/<int:id>/borrar_denegado/", views.borrar_proyecto_denegado, name="borrar_proyecto_denegado"),
+    path("proyecto/<int:id>/copiar_proyecto_denegado/", views.copiar_proyecto_denegado, name="copiar_proyecto_denegado"),
     path("proyecto/<int:id>/volver_estado_anterior_denegado/", views.volver_estado_anterior_denegado, name="volver_estado_anterior_denegado"),
     path("administracion/", views.panel_administracion, name="panel_administracion"),
     path("administracion/validadores/", views.gestion_validadores, name="gestion_validadores"),

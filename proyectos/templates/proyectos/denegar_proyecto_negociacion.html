@@ -35,7 +35,7 @@ Denegar proyecto en negociación - Gesproy
             <h2>Datos del proyecto</h2>
         </div>
 
-        <form method="post" class="formulario-edicion">
+        <form method="post" action="{% url 'denegar_proyecto_negociacion' proyecto.id %}" class="formulario-edición">
 
             {% csrf_token %}
 

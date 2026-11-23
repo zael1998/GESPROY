@@ -1,172 +1,352 @@
 
 {% extends 'base.html' %}
+{% load static %}
 
-{% block title %}
-Proyectos en negociación
+{% block title %}Proyectos en negociación{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/listado_proyectos.css' %}">
 {% endblock %}
 
 {% block content %}
 
-<div class="negociacion-contenedor">
+<div class="listado-contenedor">
 
     <!-- CABECERA -->
-    <div class="negociacion-cabecera">
+    <div class="listado-cabecera">
 
-        <div>
+        <div class="listado-cabecera-texto">
+            <span class="listado-sobrelinea">GESTIÓN DE PROYECTOS</span>
             <h1>Proyectos en negociación</h1>
-
-            <p>
-                Listado de proyectos pendientes de resolución definitiva.
-            </p>
+            <p>Listado de proyectos pendientes de resolución definitiva.</p>
         </div>
 
-        <span class="negociacion-total">
-            Total: {{ proyectos|length }}
-        </span>
+        <div class="listado-cabecera-derecha">
 
+            <span class="listado-total">
+                <i class="bi bi-folder2-open"></i>
+                Total: {{ total_resultados }}
+            </span>
+
+            <button type="button"
+                    id="toggle-filtros-negociacion"
+                    class="listado-boton-filtros"
+                    aria-expanded="false"
+                    aria-controls="panel-filtros-negociacion">
+                <i class="bi bi-funnel"></i>
+                Filtros
+                <i class="bi bi-chevron-down listado-filtros-flecha"></i>
+            </button>
+
+        </div>
     </div>
 
-    <!-- TABLA DE PROYECTOS -->
-    <div class="negociacion-tabla-contenedor">
+    <!-- FILTROS -->
+    <section id="panel-filtros-negociacion"
+             class="listado-panel-filtros"
+             hidden>
 
-        <table class="negociacion-tabla">
+        <form method="get" class="listado-formulario">
 
-            <thead>
-                <tr>
-                    <th>Acrónimo del proyecto</th>
-                    <th>Organismo</th>
-                    <th>Solicitud / Resolución</th>
-                    <th>Opciones</th>
-                </tr>
-            </thead>
+            <input type="hidden" name="orden" value="{{ orden }}">
+            <input type="hidden" name="por_pagina" value="{{ por_pagina }}">
 
-            <tbody>
+            <div class="listado-campo listado-campo-busqueda">
 
-                {% for proyecto in proyectos %}
+                <label for="buscar-negociacion">Buscar proyecto</label>
 
-                <tr>
+                <div class="listado-input-icono">
+                    <i class="bi bi-search"></i>
 
-                    <!-- ACRÓNIMO: ENLACE A LOS DETALLES -->
-                    <td>
+                    <input type="text"
+                           id="buscar-negociacion"
+                           name="q"
+                           value="{{ busqueda }}"
+                           placeholder="Acrónimo o nombre">
+                </div>
 
-                        {% include 'proyectos/componentes/acronimo_proyecto.html' with proyecto=proyecto %}
+            </div>
 
-                    </td>
+                        <!-- FILTRO POR ORGANISMO -->
+            <div class="listado-campo">
 
-                    <!-- ORGANISMO -->
-                    <td>
-                        {{ proyecto.organismo.nombre|default:"—" }}
-                    </td>
+                <label for="filtro-organismo-negociacion">Organismo</label>
 
-                    <!-- FECHAS -->
-                    <td class="negociacion-fechas">
+                <select name="organismo" id="filtro-organismo-negociacion">
+                    <option value="">Todos los organismos</option>
 
-                        <span>
-                            {{ proyecto.fecha_solicitud|date:"d/m/Y"|default:"—" }}
-                        </span>
+                    {% for organismo in organismos %}
+                        <option value="{{ organismo.pk }}"
+                            {% if organismo_actual == organismo.pk|stringformat:"s" %}selected{% endif %}>
+                            {{ organismo.nombre }}
+                        </option>
+                    {% endfor %}
 
-                        <span class="negociacion-separador">/</span>
+                    <option value="sin_definir"
+                        {% if organismo_actual == "sin_definir" %}selected{% endif %}>
+                        Sin organismo
+                    </option>
+                </select>
 
-                        <span>
-                            {{ proyecto.fecha_resolucion|date:"d/m/Y"|default:"—" }}
-                        </span>
+            </div>
 
-                    </td>
+            <div class="listado-acciones-filtro">
 
-                    <!-- OPCIONES -->
-                    <td class="negociacion-opciones">
+                <button type="submit" class="listado-boton-buscar">
+                    <i class="bi bi-search"></i>
+                    Aplicar
+                </button>
 
-                        <!-- EDITAR PROYECTO -->
-                        <a href="{% url 'editar_proyecto_negociacion' proyecto.id %}"
-                           class="boton-icono editar"
-                           title="Editar proyecto">
+                <a href="?por_pagina={{ por_pagina }}&amp;orden={{ orden }}"
+                   class="listado-boton-limpiar">
+                    Limpiar
+                </a>
 
-                            <i class="bi bi-pencil-square"></i>
+            </div>
 
-                        </a>
+        </form>
+    </section>
 
-                        <!-- PASAR A PROCESO -->
-                        <a href="{% url 'pasar_negociacion_a_proceso' proyecto.id %}"
-                           class="boton-icono proceso"
-                           title="Cambiar a proceso">
+    <!-- TABLA -->
+    <div class="listado-tarjeta">
 
-                            <i class="bi bi-play-circle"></i>
+        <div class="listado-tabla-titulo">
 
-                        </a>
+            <div>
+                <h2>Proyectos pendientes de resolución</h2>
+                <p>Listado de proyectos en negociación</p>
+            </div>
 
-                        <!-- DENEGAR PROYECTO -->
-                        <a href="{% url 'denegar_proyecto_negociacion' proyecto.id %}"
-                           class="boton-icono denegado"
-                           title="Cambiar a denegado">
+            <div class="listado-controles-tabla">
 
-                            <i class="bi bi-x-circle"></i>
+                <!-- ORDENACIÓN -->
+                <form method="get" class="listado-selector-pagina">
 
-                        </a>
+                    <input type="hidden" name="q" value="{{ busqueda }}">
+                    <input type="hidden" name="por_pagina" value="{{ por_pagina }}">
+                    <input type="hidden" name="organismo" value="{{ organismo_actual }}">
 
-                        <!-- FINANCIACIÓN POR LÍNEAS DE INVESTIGACIÓN -->
-                        {% if request.user.is_staff %}
+                    <label for="orden-negociacion">Ordenar por:</label>
 
-                            <a href="{% url 'financiacion_proyecto' proyecto.id %}"
-                               class="boton-icono financiacion"
-                               title="Gestionar financiación">
+                    <select name="orden"
+                            id="orden-negociacion"
+                            onchange="this.form.submit()">
 
-                                <i class="bi bi-cash-stack"></i>
+                        <option value="asc"
+                            {% if orden == "asc" %}selected{% endif %}>
+                            Acrónimo A → Z
+                        </option>
 
+                        <option value="desc"
+                            {% if orden == "desc" %}selected{% endif %}>
+                            Acrónimo Z → A
+                        </option>
+
+                        <option value="fecha_solicitud_reciente"
+                            {% if orden == "fecha_solicitud_reciente" %}selected{% endif %}>
+                            Solicitud: más reciente
+                        </option>
+
+                        <option value="fecha_solicitud_antigua"
+                            {% if orden == "fecha_solicitud_antigua" %}selected{% endif %}>
+                            Solicitud: más antigua
+                        </option>
+
+                        <option value="fecha_resolucion_reciente"
+                            {% if orden == "fecha_resolucion_reciente" %}selected{% endif %}>
+                            Resolución: más reciente
+                        </option>
+
+                        <option value="fecha_resolucion_antigua"
+                            {% if orden == "fecha_resolucion_antigua" %}selected{% endif %}>
+                            Resolución: más antigua
+                        </option>
+
+                    </select>
+                </form>
+
+                <!-- RESULTADOS POR PÁGINA -->
+                <form method="get" class="listado-selector-pagina">
+
+                    <input type="hidden" name="q" value="{{ busqueda }}">
+                    <input type="hidden" name="orden" value="{{ orden }}">
+                    <input type="hidden" name="organismo" value="{{ organismo_actual }}">
+
+                    <label for="por-pagina-negociacion">Mostrar:</label>
+
+                    <select name="por_pagina"
+                            id="por-pagina-negociacion"
+                            onchange="this.form.submit()">
+
+                        {% for cantidad in por_pagina_opciones %}
+                            <option value="{{ cantidad }}"
+                                {% if por_pagina == cantidad %}selected{% endif %}>
+                                {{ cantidad }}
+                            </option>
+                        {% endfor %}
+
+                    </select>
+                </form>
+
+            </div>
+        </div>
+
+        <!-- CONTENIDO DE LA TABLA -->
+        <div class="listado-tabla-desplazable">
+
+            <table class="listado-tabla">
+
+                <thead>
+                    <tr>
+                        <th>Acrónimo del proyecto</th>
+                        <th>Organismo</th>
+                        <th>Solicitud / Resolución</th>
+                        <th>Opciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for proyecto in proyectos %}
+
+                    <tr>
+
+                        <td class="listado-celda-acronimo">
+                            {% include 'proyectos/componentes/acronimo_proyecto.html' with proyecto=proyecto %}
+                        </td>
+
+                        <td class="listado-celda-organismo">
+                            {{ proyecto.organismo.nombre|default:"—" }}
+                        </td>
+
+                        <td class="negociacion-fechas">
+
+                            <div>
+                                <span class="proceso-fecha-etiqueta">Solicitud:</span>
+                                {{ proyecto.fecha_solicitud|date:"d/m/Y"|default:"—" }}
+                            </div>
+
+                            <div>
+                                <span class="proceso-fecha-etiqueta">Resolución:</span>
+                                {{ proyecto.fecha_resolucion|date:"d/m/Y"|default:"—" }}
+                            </div>
+
+                        </td>
+
+                        <td class="negociacion-opciones">
+
+                            <a href="{% url 'editar_proyecto_negociacion' proyecto.id %}"
+                               class="boton-icono editar"
+                               title="Editar proyecto">
+                                <i class="bi bi-pencil-square"></i>
                             </a>
 
-                        {% endif %}
-
-                        <!-- BORRAR PROYECTO -->
-                        {% if request.user.is_staff %}
-
-                            <a href="{% url 'borrar_proyecto_negociacion' proyecto.id %}"
-                               class="boton-icono borrar"
-                               title="Borrar proyecto">
-
-                                <i class="bi bi-trash"></i>
-
+                            <a href="{% url 'pasar_negociacion_a_proceso' proyecto.id %}"
+                               class="boton-icono proceso"
+                               title="Cambiar a proceso">
+                                <i class="bi bi-play-circle"></i>
                             </a>
 
-                        {% endif %}
+                            <a href="{% url 'denegar_proyecto_negociacion' proyecto.id %}"
+                               class="boton-icono denegado"
+                               title="Cambiar a denegado">
+                                <i class="bi bi-x-circle"></i>
+                            </a>
 
-                        <!-- VOLVER A SOLICITADO -->
-                        <form method="post"
-                              action="{% url 'volver_negociacion_a_solicitado' proyecto.id %}"
-                              style="display: inline; margin: 0;">
+                            {% if request.user.is_staff %}
 
-                            {% csrf_token %}
+                                <a href="{% url 'financiacion_proyecto' proyecto.id %}"
+                                   class="boton-icono financiacion"
+                                   title="Gestionar financiación">
+                                    <i class="bi bi-cash-stack"></i>
+                                </a>
 
-                            <button type="submit"
-                                    class="boton-icono anterior"
-                                    title="Volver a solicitado"
-                                    onclick="return confirm('¿Quieres devolver este proyecto a Solicitado?');">
+                                <a href="{% url 'borrar_proyecto_negociacion' proyecto.id %}"
+                                   class="boton-icono borrar"
+                                   title="Borrar proyecto">
+                                    <i class="bi bi-trash"></i>
+                                </a>
 
-                                <i class="bi bi-arrow-counterclockwise"></i>
+                            {% endif %}
 
-                            </button>
+                            <form method="post"
+                                  action="{% url 'volver_negociacion_a_solicitado' proyecto.id %}"
+                                  style="display:inline; margin:0;">
 
-                        </form>
+                                {% csrf_token %}
 
-                    </td>
+                                <button type="submit"
+                                        class="boton-icono anterior"
+                                        title="Volver a solicitado"
+                                        onclick="return confirm('¿Quieres devolver este proyecto a Solicitado?');">
+                                    <i class="bi bi-arrow-counterclockwise"></i>
+                                </button>
 
-                </tr>
+                            </form>
 
-                {% empty %}
+                        </td>
 
-                <tr>
-                    <td colspan="4" class="negociacion-vacio">
-                        No hay proyectos en negociación.
-                    </td>
-                </tr>
+                    </tr>
 
-                {% endfor %}
+                    {% empty %}
 
-            </tbody>
+                    <tr>
+                        <td colspan="4" class="listado-vacio">
+                            <i class="bi bi-folder2-open"></i>
+                            <strong>No hay proyectos en negociación</strong>
+                            <span>No se encontraron proyectos con estos criterios.</span>
+                        </td>
+                    </tr>
 
-        </table>
+                    {% endfor %}
+
+                </tbody>
+            </table>
+
+        </div>
+
+        <!-- PAGINACIÓN -->
+        <div class="listado-paginacion">
+
+            <span>
+                Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+                · {{ total_resultados }} resultados
+            </span>
+
+            <div>
+
+                {% if pagina.has_previous %}
+                    <a href="?pagina={{ pagina.previous_page_number }}&amp;q={{ busqueda|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}&amp;organismo={{ organismo_actual|urlencode }}">
+                        <i class="bi bi-chevron-left"></i> Anterior
+                    </a>
+                {% endif %}
+
+                {% if pagina.has_next %}
+                    <a href="?pagina={{ pagina.next_page_number }}&amp;q={{ busqueda|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}&amp;organismo={{ organismo_actual|urlencode }}">
+                        Siguiente <i class="bi bi-chevron-right"></i>
+                    </a>
+                {% endif %}
+
+            </div>
+        </div>
 
     </div>
-
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const boton = document.getElementById("toggle-filtros-negociacion");
+    const panel = document.getElementById("panel-filtros-negociacion");
+
+    if (boton && panel) {
+        boton.addEventListener("click", function () {
+            panel.hidden = !panel.hidden;
+            boton.setAttribute("aria-expanded", String(!panel.hidden));
+        });
+    }
+
+});
+</script>
 
 {% endblock %}

@@ -527,13 +527,77 @@ def proyectos_denegados(request):
 
 @login_required
 def proyectos_en_definicion(request):
-    proyectos = Proyecto.objects.filter(estado="DEFINICION")
+    proyectos = Proyecto.objects.filter(
+        estado="DEFINICION"
+    )
+
     proyectos = proyectos_visibles_para(request.user, proyectos)
+
+    # BÚSQUEDA
+    busqueda = request.GET.get("q", "").strip()
+
+    if busqueda:
+        proyectos = proyectos.filter(
+            Q(acronimo__icontains=busqueda)
+            | Q(nombre__icontains=busqueda)
+        )
+
+    # ORDENACIÓN
+    orden = request.GET.get("orden", "asc")
+
+    ordenes_validos = (
+        "asc",
+        "desc",
+        "nombre_asc",
+        "nombre_desc",
+    )
+
+    if orden not in ordenes_validos:
+        orden = "asc"
+
+    if orden == "desc":
+        proyectos = proyectos.order_by(
+            Lower("acronimo").desc(), "pk"
+        )
+    elif orden == "nombre_asc":
+        proyectos = proyectos.order_by(
+            Lower("nombre").asc(), "pk"
+        )
+    elif orden == "nombre_desc":
+        proyectos = proyectos.order_by(
+            Lower("nombre").desc(), "pk"
+        )
+    else:
+        proyectos = proyectos.order_by(
+            Lower("acronimo").asc(), "pk"
+        )
+
+    # PAGINACIÓN
+    por_pagina_opciones = [10, 20, 50, 100]
+
+    try:
+        por_pagina = int(request.GET.get("por_pagina", 20))
+    except (TypeError, ValueError):
+        por_pagina = 20
+
+    if por_pagina not in por_pagina_opciones:
+        por_pagina = 20
+
+    paginador = Paginator(proyectos, por_pagina)
+    pagina = paginador.get_page(request.GET.get("pagina"))
 
     return render(
         request,
         "proyectos/proyectos_en_definicion.html",
-        {"proyectos": proyectos}
+        {
+            "proyectos": pagina.object_list,
+            "pagina": pagina,
+            "total_resultados": paginador.count,
+            "busqueda": busqueda,
+            "orden": orden,
+            "por_pagina": por_pagina,
+            "por_pagina_opciones": por_pagina_opciones,
+        }
     )
 
 

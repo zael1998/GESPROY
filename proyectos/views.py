@@ -16,6 +16,9 @@ from datetime import date
 from horas.models import Tarea, RegistroHoras
 from django.db import transaction
 from django.contrib import messages
+from django.db.models import F, Q
+from django.db.models.functions import Lower
+from django.core.paginator import Paginator
 import json
 from urllib.request import Request, urlopen
 from urllib.error import URLError
@@ -193,16 +196,113 @@ def lista_proyectos(request):
 
 # PROYECTOS SOLICITADOS
 
+
 @login_required
 def proyectos_solicitados(request):
-    proyectos = Proyecto.objects.filter(estado="SOLICITADO")
+    proyectos = Proyecto.objects.filter(
+        estado="SOLICITADO"
+    ).select_related("organismo")
+
     proyectos = proyectos_visibles_para(request.user, proyectos)
+
+    # BÚSQUEDA
+    busqueda = request.GET.get("q", "").strip()
+    if busqueda:
+        proyectos = proyectos.filter(
+            Q(acronimo__icontains=busqueda)
+            | Q(nombre__icontains=busqueda)
+        )
+
+   # FILTRO POR ORGANISMO
+    organismos = Organismo.objects.exclude(
+        nombre__iexact="Sin definir"
+    ).order_by("nombre")
+    organismo_actual = request.GET.get("organismo", "").strip()
+
+    if organismo_actual == "sin_definir":
+        proyectos = proyectos.filter(organismo__isnull=True)
+
+    elif organismo_actual.isdigit():
+        if organismos.filter(pk=organismo_actual).exists():
+            proyectos = proyectos.filter(
+                organismo_id=organismo_actual
+            )
+        else:
+            organismo_actual = ""
+
+    else:
+        organismo_actual = ""
+
+    # ORDENACIÓN
+    orden = request.GET.get("orden", "asc")
+
+    ordenes_validos = (
+        "asc",
+        "desc",
+        "fecha_solicitud_reciente",
+        "fecha_solicitud_antigua",
+        "fecha_resolucion_reciente",
+        "fecha_resolucion_antigua",
+    )
+
+    if orden not in ordenes_validos:
+        orden = "asc"
+
+    if orden == "desc":
+        proyectos = proyectos.order_by(
+            Lower("acronimo").desc(), "pk"
+        )
+    elif orden == "fecha_solicitud_reciente":
+        proyectos = proyectos.order_by(
+            F("fecha_solicitud").desc(nulls_last=True), "pk"
+        )
+    elif orden == "fecha_solicitud_antigua":
+        proyectos = proyectos.order_by(
+            F("fecha_solicitud").asc(nulls_last=True), "pk"
+        )
+    elif orden == "fecha_resolucion_reciente":
+        proyectos = proyectos.order_by(
+            F("fecha_prevista_resolucion").desc(nulls_last=True), "pk"
+        )
+    elif orden == "fecha_resolucion_antigua":
+        proyectos = proyectos.order_by(
+            F("fecha_prevista_resolucion").asc(nulls_last=True), "pk"
+        )
+    else:
+        proyectos = proyectos.order_by(
+            Lower("acronimo").asc(), "pk"
+        )
+
+    # PAGINACIÓN
+    por_pagina_opciones = [10, 20, 50, 100]
+
+    try:
+        por_pagina = int(request.GET.get("por_pagina", 20))
+    except (TypeError, ValueError):
+        por_pagina = 20
+
+    if por_pagina not in por_pagina_opciones:
+        por_pagina = 20
+
+    paginador = Paginator(proyectos, por_pagina)
+    pagina = paginador.get_page(request.GET.get("pagina"))
 
     return render(
         request,
         "proyectos/proyectos_solicitados.html",
-        {"proyectos": proyectos}
+        {
+            "proyectos": pagina.object_list,
+            "pagina": pagina,
+            "total_resultados": paginador.count,
+            "busqueda": busqueda,
+            "organismos": organismos,
+            "organismo_actual": organismo_actual,
+            "orden": orden,
+            "por_pagina": por_pagina,
+            "por_pagina_opciones": por_pagina_opciones,
+        }
     )
+
 
 
 # PROYECTOS EN NEGOCIACIÓN

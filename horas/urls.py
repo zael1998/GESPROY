@@ -63,7 +63,7 @@ urlpatterns = [
     path("validar/accion/", validacion_informes.accion_validar, name="accion_validar"),
     path("informe/", validacion_informes.informe_horas, name="informe_horas"),
 
-    # ==========================================
+# ==========================================
 # EDITAR COMENTARIO
 # ==========================================
 

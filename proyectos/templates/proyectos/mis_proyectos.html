@@ -14,20 +14,37 @@ Mis proyectos - Gesproy
 
 <div class="mis-contenedor">
 
-    <!-- CABECERA -->
-    <div class="mis-cabecera">
+    
+<!-- CABECERA -->
+<div class="mis-cabecera">
 
-        <div>
-            <h1>
-                <i class="bi bi-person-workspace"></i>
-                Mis proyectos
-            </h1>
+    <div class="mis-cabecera-titulo">
+        <h1>
+            <i class="bi bi-person-workspace"></i>
+            Mis proyectos
+        </h1>
 
-            <p>
-                Proyectos en los que participas
-                como investigador o responsable.
-            </p>
-        </div>
+        <p>
+            Proyectos en los que participas
+            como investigador o responsable.
+        </p>
+    </div>
+
+    <div class="mis-cabecera-derecha">
+
+        {% if solo_responsable %}
+            <a href="{% url 'mis_proyectos' %}"
+               class="mis-filtro-activo">
+                <i class="bi bi-people"></i>
+                Ver todos mis proyectos
+            </a>
+        {% else %}
+            <a href="{% url 'mis_proyectos' %}?solo_responsable=1"
+               class="mis-filtro">
+                <i class="bi bi-person-check"></i>
+                Ver solo los que soy responsable
+            </a>
+        {% endif %}
 
         <span class="mis-contador">
             {{ proyectos|length }} proyectos
@@ -35,32 +52,8 @@ Mis proyectos - Gesproy
 
     </div>
 
-    <!-- FILTRO RESPONSABLE -->
-    <div class="mis-filtros">
+</div>
 
-        {% if solo_responsable %}
-
-            <a href="{% url 'mis_proyectos' %}"
-               class="mis-filtro-activo">
-
-                <i class="bi bi-people"></i>
-                Ver todos mis proyectos
-
-            </a>
-
-        {% else %}
-
-            <a href="{% url 'mis_proyectos' %}?solo_responsable=1"
-               class="mis-filtro">
-
-                <i class="bi bi-person-check"></i>
-                Ver solo los que soy responsable
-
-            </a>
-
-        {% endif %}
-
-    </div>
 
     <!-- TABLA -->
     <div class="mis-tabla-contenedor">

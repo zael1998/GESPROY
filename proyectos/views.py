@@ -221,19 +221,66 @@ def proyectos_en_negociacion(request):
 
 # PROYECTOS EN PROCESO
 
+
 @login_required
 def proyectos_en_proceso(request):
-    proyectos = Proyecto.objects.filter(estado="PROCESO")
+    proyectos = Proyecto.objects.filter(
+        estado="PROCESO"
+    ).select_related("organismo")
+
     proyectos = proyectos_visibles_para(request.user, proyectos)
+
+    # BÚSQUEDA
+    busqueda = request.GET.get("q", "").strip()
+    if busqueda:
+        proyectos = proyectos.filter(
+            Q(acronimo__icontains=busqueda)
+            | Q(nombre__icontains=busqueda)
+        )
+
+    # FILTRO POR ORGANISMO
+    organismos = Organismo.objects.order_by("nombre")
+    organismo_actual = request.GET.get("organismo", "").strip()
+
+    if organismo_actual and organismo_actual.isdigit():
+        if organismos.filter(pk=organismo_actual).exists():
+            proyectos = proyectos.filter(organismo_id=organismo_actual)
+        else:
+            organismo_actual = ""
+    else:
+        organismo_actual = ""
+
+    # ORDEN ALFABÉTICO
+    orden = request.GET.get("orden", "asc")
+    if orden not in ("asc", "desc"):
+        orden = "asc"
+
+    if orden == "desc":
+        proyectos = proyectos.order_by(Lower("acronimo").desc(), "pk")
+    else:
+        proyectos = proyectos.order_by(Lower("acronimo").asc(), "pk")
+
+    # PAGINACIÓN
+    por_pagina_opciones = [10, 20, 50, 100]
+    try:
+        por_pagina = int(request.GET.get("por_pagina", 20))
+    except (TypeError, ValueError):
+        por_pagina = 20
+
+    if por_pagina not in por_pagina_opciones:
+        por_pagina = 20
+
+    paginador = Paginator(proyectos, por_pagina)
+    pagina = paginador.get_page(request.GET.get("pagina"))
+
+    # CALCULAR PORCENTAJES SOLO PARA ESTA PÁGINA
     hoy = timezone.localdate()
 
-    for proyecto in proyectos:
+    for proyecto in pagina.object_list:
 
-        # PRIMERA BARRA: TIEMPO TRANSCURRIDO
         proyecto.porcentaje_tiempo = 0
 
         if proyecto.fecha_inicio and proyecto.fecha_fin:
-
             duracion_total = (
                 proyecto.fecha_fin - proyecto.fecha_inicio
             ).days
@@ -251,7 +298,6 @@ def proyectos_en_proceso(request):
                     0, min(100, porcentaje)
                 )
 
-        # SEGUNDA BARRA: HORAS TRABAJADAS
         tareas = Tarea.objects.filter(proyecto=proyecto)
 
         horas_previstas = tareas.aggregate(
@@ -271,29 +317,96 @@ def proyectos_en_proceso(request):
                 horas_realizadas / horas_previstas
             ) * 100
 
-            proyecto.porcentaje_trabajo = min(
-                100, porcentaje
-            )
+            proyecto.porcentaje_trabajo = min(100, porcentaje)
 
     return render(
         request,
         "proyectos/proyectos_en_proceso.html",
-        {"proyectos": proyectos}
+        {
+            "proyectos": pagina.object_list,
+            "pagina": pagina,
+            "total_resultados": paginador.count,
+            "busqueda": busqueda,
+            "organismos": organismos,
+            "organismo_actual": organismo_actual,
+            "orden": orden,
+            "por_pagina": por_pagina,
+            "por_pagina_opciones": por_pagina_opciones,
+        }
     )
+
 
 
 # PROYECTOS FINALIZADOS
 
+
 @login_required
 def proyectos_finalizados(request):
-    proyectos = Proyecto.objects.filter(estado="FINALIZADO")
+    proyectos = Proyecto.objects.filter(
+        estado="FINALIZADO"
+    ).select_related("organismo")
+
     proyectos = proyectos_visibles_para(request.user, proyectos)
+
+    # BÚSQUEDA
+    busqueda = request.GET.get("q", "").strip()
+    if busqueda:
+        proyectos = proyectos.filter(
+            Q(acronimo__icontains=busqueda)
+            | Q(nombre__icontains=busqueda)
+        )
+
+    # FILTRO POR ORGANISMO
+    organismos = Organismo.objects.order_by("nombre")
+    organismo_actual = request.GET.get("organismo", "").strip()
+
+    if organismo_actual and organismo_actual.isdigit():
+        if organismos.filter(pk=organismo_actual).exists():
+            proyectos = proyectos.filter(organismo_id=organismo_actual)
+        else:
+            organismo_actual = ""
+    else:
+        organismo_actual = ""
+
+    # ORDEN ALFABÉTICO
+    orden = request.GET.get("orden", "asc")
+    if orden not in ("asc", "desc"):
+        orden = "asc"
+
+    if orden == "desc":
+        proyectos = proyectos.order_by(Lower("acronimo").desc(), "pk")
+    else:
+        proyectos = proyectos.order_by(Lower("acronimo").asc(), "pk")
+
+    # PAGINACIÓN
+    por_pagina_opciones = [10, 20, 50, 100]
+    try:
+        por_pagina = int(request.GET.get("por_pagina", 20))
+    except (TypeError, ValueError):
+        por_pagina = 20
+
+    if por_pagina not in por_pagina_opciones:
+        por_pagina = 20
+
+    paginador = Paginator(proyectos, por_pagina)
+    pagina = paginador.get_page(request.GET.get("pagina"))
 
     return render(
         request,
         "proyectos/proyectos_finalizados.html",
-        {"proyectos": proyectos}
+        {
+            "proyectos": pagina.object_list,
+            "pagina": pagina,
+            "total_resultados": paginador.count,
+            "busqueda": busqueda,
+            "organismos": organismos,
+            "organismo_actual": organismo_actual,
+            "orden": orden,
+            "por_pagina": por_pagina,
+            "por_pagina_opciones": por_pagina_opciones,
+        }
     )
+
 
 
 # PROYECTOS DENEGADOS
@@ -3234,6 +3347,7 @@ def gestionar_asignaciones_linea(request, linea_id):
 # LISTADO GENERAL DE PROYECTOS
 # ==========================================
 
+
 @login_required
 def listado_proyectos(request):
 
@@ -3273,7 +3387,6 @@ def listado_proyectos(request):
     busqueda = request.GET.get("q", "").strip()
 
     if busqueda:
-
         proyectos = proyectos.filter(
             Q(acronimo__icontains=busqueda)
             | Q(nombre__icontains=busqueda)
@@ -3296,19 +3409,41 @@ def listado_proyectos(request):
         estado_actual = ""
 
     if estado_actual:
-
         proyectos = proyectos.filter(
             estado=estado_actual
         )
 
-    # ORDENAR
-    proyectos = proyectos.order_by(
-        Lower("acronimo"),
-        "pk"
-    )
+    
+    # ORDEN ALFABÉTICO
+    orden = request.GET.get("orden", "asc")
 
-    # PAGINACIÓN
-    paginador = Paginator(proyectos, 15)
+    if orden not in ("asc", "desc"):
+        orden = "asc"
+
+    if orden == "desc":
+        proyectos = proyectos.order_by(
+            Lower("acronimo").desc(),
+            "pk"
+        )
+    else:
+        proyectos = proyectos.order_by(
+            Lower("acronimo").asc(),
+            "pk"
+        )
+
+
+    # PAGINACIÓN: opciones permitidas
+    por_pagina_opciones = [10, 20, 50, 100]
+
+    try:
+        por_pagina = int(request.GET.get("por_pagina", 20))
+    except (TypeError, ValueError):
+        por_pagina = 20
+
+    if por_pagina not in por_pagina_opciones:
+        por_pagina = 20
+
+    paginador = Paginator(proyectos, por_pagina)
 
     pagina = paginador.get_page(
         request.GET.get("pagina")
@@ -3316,11 +3451,7 @@ def listado_proyectos(request):
 
     hoy = timezone.localdate()
 
-    # ==========================================
-    # CALCULAR TIEMPO Y HORAS
-    # SOLO PARA PROYECTOS EN PROCESO
-    # ==========================================
-
+    # CALCULAR TIEMPO Y HORAS SOLO PARA LOS PROYECTOS DE ESTA PÁGINA
     for proyecto in pagina.object_list:
 
         proyecto.porcentaje_tiempo = None
@@ -3329,9 +3460,7 @@ def listado_proyectos(request):
         if proyecto.estado != "PROCESO":
             continue
 
-        # ----------------------------------
         # PORCENTAJE DE TIEMPO
-        # ----------------------------------
         porcentaje_tiempo = 0
 
         if proyecto.fecha_inicio and proyecto.fecha_fin:
@@ -3343,13 +3472,11 @@ def listado_proyectos(request):
             dias_transcurridos = (hoy - inicio).days
 
             if dias_totales > 0:
-
                 porcentaje_tiempo = (
                     dias_transcurridos / dias_totales
                 ) * 100
 
             elif hoy >= fin:
-
                 porcentaje_tiempo = 100
 
         proyecto.porcentaje_tiempo = max(
@@ -3357,9 +3484,7 @@ def listado_proyectos(request):
             min(100, round(porcentaje_tiempo))
         )
 
-        # ----------------------------------
         # PORCENTAJE DE HORAS TRABAJADAS
-        # ----------------------------------
         horas_previstas = (
             Tarea.objects.filter(
                 proyecto=proyecto
@@ -3397,9 +3522,11 @@ def listado_proyectos(request):
             "busqueda": busqueda,
             "estado_actual": estado_actual,
             "estados": estados,
+            "por_pagina": por_pagina,
+            "por_pagina_opciones": por_pagina_opciones,
+            "orden": orden,
         }
     )
-    
 
 # ==========================================
 # CALENDARIO LABORAL

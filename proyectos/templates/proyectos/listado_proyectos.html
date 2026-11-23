@@ -15,12 +15,11 @@ Listado de proyectos - Gesproy
 
 <main class="listado-contenedor">
 
-    <!-- ==================================
-         CABECERA
-    ================================== -->
+    <!-- CABECERA -->
+    
     <header class="listado-cabecera">
 
-        <div>
+        <div class="listado-cabecera-texto">
 
             <span class="listado-sobrelinea">
                 Consulta de proyectos
@@ -35,28 +34,51 @@ Listado de proyectos - Gesproy
 
         </div>
 
-        <div class="listado-total">
+        <div class="listado-cabecera-derecha">
 
-            <i class="bi bi-folder2-open"></i>
+            <div class="listado-total">
+                <i class="bi bi-folder2-open"></i>
 
-            <span>
-                <strong>{{ total_resultados }}</strong>
-                proyecto{{ total_resultados|pluralize }}
-            </span>
+                <span>
+                    <strong>{{ total_resultados }}</strong>
+                    proyecto{{ total_resultados|pluralize }}
+                </span>
+            </div>
+
+            <button type="button"
+                    class="listado-boton-filtros"
+                    id="listado-toggle-filtros"
+                    aria-expanded="false"
+                    aria-controls="listado-panel-filtros">
+
+                <i class="bi bi-funnel"></i>
+                Filtros
+                <i class="bi bi-chevron-down listado-filtros-flecha"></i>
+
+            </button>
 
         </div>
 
     </header>
 
-    <!-- ==================================
-         BÚSQUEDA Y FILTROS
-    ================================== -->
-    <section class="listado-panel-filtros">
+
+    
+    <!-- BÚSQUEDA Y FILTROS DESPLEGABLES -->
+    <section class="listado-panel-filtros"
+            id="listado-panel-filtros"
+            hidden>
 
         <form method="get"
-              class="listado-formulario">
+            class="listado-formulario">
 
-            <!-- BUSCADOR -->
+            <input type="hidden"
+                name="por_pagina"
+                value="{{ por_pagina }}">
+
+            <input type="hidden"
+                name="orden"
+                value="{{ orden }}">
+
             <div class="listado-campo listado-campo-busqueda">
 
                 <label for="listado-buscar">
@@ -68,16 +90,15 @@ Listado de proyectos - Gesproy
                     <i class="bi bi-search"></i>
 
                     <input type="search"
-                           id="listado-buscar"
-                           name="q"
-                           value="{{ busqueda }}"
-                           placeholder="Acrónimo, nombre u organismo...">
+                        id="listado-buscar"
+                        name="q"
+                        value="{{ busqueda }}"
+                        placeholder="Acrónimo, nombre u organismo...">
 
                 </div>
 
             </div>
 
-            <!-- ESTADO -->
             <div class="listado-campo listado-campo-estado">
 
                 <label for="listado-estado">
@@ -92,21 +113,16 @@ Listado de proyectos - Gesproy
                     </option>
 
                     {% for valor, etiqueta in estados %}
-
                         <option value="{{ valor }}"
                                 {% if estado_actual == valor %}selected{% endif %}>
-
                             {{ etiqueta }}
-
                         </option>
-
                     {% endfor %}
 
                 </select>
 
             </div>
 
-            <!-- BOTONES -->
             <div class="listado-acciones-filtro">
 
                 <button type="submit"
@@ -119,11 +135,9 @@ Listado de proyectos - Gesproy
 
                 {% if busqueda or estado_actual %}
 
-                    <a href="{% url 'listado_proyectos' %}"
-                       class="listado-boton-limpiar">
-
+                    <a href="{% url 'listado_proyectos' %}?por_pagina={{ por_pagina }}"
+                    class="listado-boton-limpiar">
                         Limpiar
-
                     </a>
 
                 {% endif %}
@@ -134,30 +148,71 @@ Listado de proyectos - Gesproy
 
     </section>
 
-    <!-- ==================================
-         TABLA GENERAL
-    ================================== -->
+
+    <!-- TABLA GENERAL -->
     <section class="listado-tarjeta">
 
         <!-- CABECERA DE LA TABLA -->
         <div class="listado-tabla-titulo">
 
             <div>
-
                 <h2>Proyectos</h2>
 
                 <p>
                     Pulsa un acrónimo para consultar su ficha.
                 </p>
-
             </div>
 
-            <span class="listado-orden">
+            <div class="listado-controles-tabla">
 
-                <i class="bi bi-sort-alpha-down"></i>
-                Orden alfabético
+                <!-- SELECTOR DE RESULTADOS POR PÁGINA -->
+                            
+            <form method="get" class="listado-selector-pagina">
 
-            </span>
+                <input type="hidden" name="q" value="{{ busqueda }}">
+                <input type="hidden" name="estado" value="{{ estado_actual }}">
+                <input type="hidden" name="orden" value="{{ orden }}">
+
+                <label for="listado-por-pagina">Mostrar</label>
+
+                <select id="listado-por-pagina"
+                        name="por_pagina"
+                        onchange="this.form.submit()">
+
+                    {% for cantidad in por_pagina_opciones %}
+                        <option value="{{ cantidad }}"
+                                {% if por_pagina == cantidad %}selected{% endif %}>
+                            {{ cantidad }}
+                        </option>
+                    {% endfor %}
+
+                </select>
+
+                <span>por página</span>
+
+                <noscript>
+                    <button type="submit">Aplicar</button>
+                </noscript>
+
+            </form>
+
+                
+            <a class="listado-orden listado-orden-control"
+            href="?orden={% if orden == 'asc' %}desc{% else %}asc{% endif %}&amp;q={{ busqueda|urlencode }}&amp;estado={{ estado_actual|urlencode }}&amp;por_pagina={{ por_pagina }}"
+            title="Cambiar orden alfabético">
+
+                {% if orden == "asc" %}
+                    <i class="bi bi-sort-alpha-down"></i>
+                    Orden A → Z
+                {% else %}
+                    <i class="bi bi-sort-alpha-up-alt"></i>
+                    Orden Z → A
+                {% endif %}
+
+            </a>
+
+
+            </div>
 
         </div>
 
@@ -166,7 +221,6 @@ Listado de proyectos - Gesproy
             <table class="listado-tabla">
 
                 <thead>
-
                     <tr>
                         <th>Acrónimo</th>
                         <th>Nombre del proyecto</th>
@@ -175,7 +229,6 @@ Listado de proyectos - Gesproy
                         <th>Tipo</th>
                         <th>Seguimiento</th>
                     </tr>
-
                 </thead>
 
                 <tbody>
@@ -184,45 +237,32 @@ Listado de proyectos - Gesproy
 
                     <tr>
 
-                        <!-- ACRÓNIMO CLICABLE -->
+                        <!-- ACRÓNIMO -->
                         <td class="listado-celda-acronimo">
-
                             {% include 'proyectos/componentes/acronimo_proyecto.html' with proyecto=proyecto %}
-
                         </td>
 
                         <!-- NOMBRE -->
                         <td class="listado-celda-nombre">
-
                             {{ proyecto.nombre }}
-
                         </td>
 
                         <!-- ESTADO -->
                         <td>
-
                             <span class="listado-estado listado-estado--{{ proyecto.estado|lower }}">
-
                                 <span class="listado-estado-punto"></span>
-
                                 {{ proyecto.get_estado_display }}
-
                             </span>
-
                         </td>
 
                         <!-- ORGANISMO -->
                         <td class="listado-celda-organismo">
-
                             {{ proyecto.organismo.nombre|default:"Sin organismo" }}
-
                         </td>
 
                         <!-- TIPO -->
                         <td class="listado-celda-tipo">
-
                             {{ proyecto.tipo_proyecto.nombre|default:"Sin especificar" }}
-
                         </td>
 
                         <!-- SEGUIMIENTO -->
@@ -240,11 +280,9 @@ Listado de proyectos - Gesproy
                                         </span>
 
                                         <div class="proceso-barra">
-
                                             <div class="proceso-barra-relleno"
                                                  style="width: {{ proyecto.porcentaje_tiempo|default:0|unlocalize }}%;">
                                             </div>
-
                                         </div>
 
                                         <span class="proceso-valor">
@@ -263,11 +301,9 @@ Listado de proyectos - Gesproy
                                         <div class="proceso-barra">
 
                                             {% if proyecto.porcentaje_trabajo != None %}
-
                                                 <div class="proceso-barra-relleno proceso-barra-trabajo"
                                                      style="width: {{ proyecto.porcentaje_trabajo|unlocalize }}%;">
                                                 </div>
-
                                             {% endif %}
 
                                         </div>
@@ -275,13 +311,9 @@ Listado de proyectos - Gesproy
                                         <span class="proceso-valor">
 
                                             {% if proyecto.porcentaje_trabajo != None %}
-
                                                 {{ proyecto.porcentaje_trabajo|floatformat:0 }} %
-
                                             {% else %}
-
                                                 —
-
                                             {% endif %}
 
                                         </span>
@@ -305,7 +337,6 @@ Listado de proyectos - Gesproy
                     {% empty %}
 
                     <tr>
-
                         <td colspan="6"
                             class="listado-vacio">
 
@@ -321,7 +352,6 @@ Listado de proyectos - Gesproy
                             </span>
 
                         </td>
-
                     </tr>
 
                     {% endfor %}
@@ -332,9 +362,7 @@ Listado de proyectos - Gesproy
 
         </div>
 
-        <!-- ==================================
-             PAGINACIÓN
-        ================================== -->
+        <!-- PAGINACIÓN -->
         {% if pagina.paginator.num_pages > 1 %}
 
         <nav class="listado-paginacion"
@@ -347,26 +375,22 @@ Listado de proyectos - Gesproy
 
             <div>
 
-                {% if pagina.has_previous %}
-
-                    <a href="?q={{ busqueda|urlencode }}&amp;estado={{ estado_actual|urlencode }}&amp;pagina={{ pagina.previous_page_number }}">
+                {% if pagina.has_previous %}                    
+                    <a href="?pagina={{ pagina.previous_page_number }}&amp;q={{ busqueda|urlencode }}&amp;estado={{ estado_actual|urlencode }}&amp;por_pagina={{ por_pagina }}&amp;orden={{ orden }}">
 
                         <i class="bi bi-chevron-left"></i>
                         Anterior
 
                     </a>
-
                 {% endif %}
 
-                {% if pagina.has_next %}
-
-                    <a href="?q={{ busqueda|urlencode }}&amp;estado={{ estado_actual|urlencode }}&amp;pagina={{ pagina.next_page_number }}">
+                {% if pagina.has_next %}                    
+                    <a href="?pagina={{ pagina.next_page_number }}&amp;q={{ busqueda|urlencode }}&amp;estado={{ estado_actual|urlencode }}&amp;por_pagina={{ por_pagina }}&amp;orden={{ orden }}">
 
                         Siguiente
                         <i class="bi bi-chevron-right"></i>
 
                     </a>
-
                 {% endif %}
 
             </div>
@@ -378,5 +402,27 @@ Listado de proyectos - Gesproy
     </section>
 
 </main>
+
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const boton = document.getElementById("listado-toggle-filtros");
+    const panel = document.getElementById("listado-panel-filtros");
+
+    if (!boton || !panel) return;
+
+    boton.addEventListener("click", function () {
+
+        const abierto = boton.getAttribute("aria-expanded") === "true";
+
+        boton.setAttribute("aria-expanded", String(!abierto));
+        panel.hidden = abierto;
+
+    });
+
+});
+</script>
+
 
 {% endblock %}

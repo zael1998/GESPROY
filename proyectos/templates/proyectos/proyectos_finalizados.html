@@ -20,12 +20,59 @@ Proyectos finalizados
             </p>
         </div>
 
-        <span class="proceso-total">
-            Total: {{ proyectos|length }}
-        </span>
+        <div class="proceso-cabecera-derecha">
+            <span class="proceso-total">
+                Total: {{ total_resultados }}
+            </span>
 
+            <button type="button"
+                    id="toggle-filtros-finalizados"
+                    class="proceso-boton-filtros"
+                    aria-expanded="false">
+                <i class="bi bi-funnel"></i> Filtros
+            </button>
+        </div>
     </div>
+    <!-- FILTROS -->
+    <div id="panel-filtros-finalizados" hidden>
+        <form method="get" class="proceso-form-filtros">
 
+            <input type="hidden" name="orden" value="{{ orden }}">
+            <input type="hidden" name="por_pagina" value="{{ por_pagina }}">
+
+            <div>
+                <label for="buscar-finalizados">Buscar proyecto</label>
+                <input type="text"
+                    id="buscar-finalizados"
+                    name="q"
+                    value="{{ busqueda }}"
+                    placeholder="Acrónimo o nombre">
+            </div>
+
+            <div>
+                <label for="organismo-finalizados">Organismo</label>
+                <select name="organismo" id="organismo-finalizados">
+                    <option value="">Todos los organismos</option>
+                    {% for organismo in organismos %}
+                        <option value="{{ organismo.pk }}"
+                            {% if organismo_actual == organismo.pk|stringformat:"s" %}selected{% endif %}>
+                            {{ organismo.nombre }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-search"></i> Aplicar
+            </button>
+
+            <a href="?por_pagina={{ por_pagina }}&amp;orden={{ orden }}"
+            class="btn btn-outline-secondary">
+                Limpiar
+            </a>
+
+        </form>
+    </div>
     <!-- TABLA DE PROYECTOS -->
     <div class="proceso-tabla-contenedor">
 
@@ -137,6 +184,63 @@ Proyectos finalizados
 
     </div>
 
+    <!-- PAGINACIÓN -->
+    <div class="proceso-paginacion">
+
+        <form method="get" class="proceso-selector-pagina">
+            <input type="hidden" name="q" value="{{ busqueda }}">
+            <input type="hidden" name="organismo" value="{{ organismo_actual }}">
+            <input type="hidden" name="orden" value="{{ orden }}">
+
+            <label for="por-pagina-finalizados">Mostrar:</label>
+
+            <select name="por_pagina"
+                    id="por-pagina-finalizados"
+                    onchange="this.form.submit()">
+                {% for cantidad in por_pagina_opciones %}
+                    <option value="{{ cantidad }}"
+                        {% if por_pagina == cantidad %}selected{% endif %}>
+                        {{ cantidad }}
+                    </option>
+                {% endfor %}
+            </select>
+        </form>
+
+        <span>
+            Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+        </span>
+
+        <div>
+            {% if pagina.has_previous %}
+                <a href="?pagina={{ pagina.previous_page_number }}&amp;q={{ busqueda|urlencode }}&amp;organismo={{ organismo_actual|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}">
+                    <i class="bi bi-chevron-left"></i> Anterior
+                </a>
+            {% endif %}
+
+            {% if pagina.has_next %}
+                <a href="?pagina={{ pagina.next_page_number }}&amp;q={{ busqueda|urlencode }}&amp;organismo={{ organismo_actual|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}">
+                    Siguiente <i class="bi bi-chevron-right"></i>
+                </a>
+            {% endif %}
+        </div>
+
+    </div>
+
+
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const boton = document.getElementById("toggle-filtros-finalizados");
+    const panel = document.getElementById("panel-filtros-finalizados");
+
+    if (boton && panel) {
+        boton.addEventListener("click", function () {
+            panel.hidden = !panel.hidden;
+            boton.setAttribute("aria-expanded", String(!panel.hidden));
+        });
+    }
+});
+</script>
 
 {% endblock %}

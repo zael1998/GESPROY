@@ -49,9 +49,6 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
 
-    # Django REST Framework
-    "rest_framework",
-
     # Gesproy
     "usuarios",
     "proyectos",

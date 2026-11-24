@@ -1,12 +1,13 @@
 
 /* ==========================================
    GESPROY - MIS HORAS
+   Diseño compacto y distribución en dos columnas
 ========================================== */
 
 .mh-contenedor {
-    max-width: 1180px;
-    margin: 32px auto;
-    padding: 0 24px 50px;
+    max-width: 1250px;
+    margin: 18px auto;
+    padding: 0 18px 25px;
     color: #263747;
     box-sizing: border-box;
 }
@@ -17,16 +18,16 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 20px;
-    margin-bottom: 24px;
+    gap: 14px;
+    margin-bottom: 14px;
 }
 
 .mh-cabecera h1 {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin: 0 0 7px;
-    font-size: 26px;
+    margin: 0 0 4px;
+    font-size: 23px;
     font-weight: 700;
 }
 
@@ -37,19 +38,19 @@
 .mh-cabecera p {
     margin: 0;
     color: #718096;
-    font-size: 13px;
+    font-size: 12px;
 }
 
 .mh-enlace-calendario {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 13px;
+    gap: 7px;
+    padding: 8px 11px;
     border: 1px solid #dce4ec;
-    border-radius: 8px;
+    border-radius: 7px;
     background: white;
     color: #526579;
-    font-size: 12px;
+    font-size: 11px;
     text-decoration: none;
 }
 
@@ -58,54 +59,107 @@
     text-decoration: none;
 }
 
-/* TARJETAS Y RESUMEN */
+/* TARJETAS */
 
 .mh-tarjeta,
 .mh-resumen-tarjeta {
     background: #fff;
     border: 1px solid #dce4ec;
-    border-radius: 12px;
+    border-radius: 10px;
     box-shadow: 0 2px 9px rgba(25, 45, 65, .025);
 }
+
+/* RESUMEN DE TRES INDICADORES */
 
 .mh-resumen {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
-    margin-bottom: 20px;
+    gap: 10px;
+    margin-bottom: 12px;
 }
 
 .mh-resumen-tarjeta {
     display: flex;
     flex-direction: column;
-    gap: 9px;
-    padding: 18px 20px;
+    gap: 5px;
+    padding: 11px 15px;
 }
 
 .mh-resumen-tarjeta span {
     color: #738396;
-    font-size: 12px;
+    font-size: 11px;
 }
 
 .mh-resumen-tarjeta strong {
-    font-size: 23px;
+    font-size: 20px;
     font-weight: 700;
     color: #263747;
 }
 
-/* DISTRIBUCIÓN PRINCIPAL */
+/* DISTRIBUCIÓN SUPERIOR:
+   MODALIDADES IZQUIERDA / RESUMEN MENSUAL DERECHA */
+
+.mh-zona-superior {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+    align-items: stretch;
+    margin-bottom: 14px;
+}
+
+.mh-zona-superior > section,
+.mh-zona-superior > div {
+    min-width: 0;
+    margin-bottom: 0 !important;
+}
+
+/* TARJETAS MENSUALES Y MODALIDADES */
+
+.mh-contenedor > section.mh-tarjeta,
+.mh-contenedor > div.mh-tarjeta,
+.mh-zona-superior > section.mh-tarjeta,
+.mh-zona-superior > div.mh-tarjeta {
+    padding: 12px !important;
+}
+
+.mh-contenedor > section.mh-tarjeta h2,
+.mh-contenedor > div.mh-tarjeta h2,
+.mh-zona-superior > section.mh-tarjeta h2,
+.mh-zona-superior > div.mh-tarjeta h2 {
+    margin-top: 0;
+    margin-bottom: 6px !important;
+    font-size: 15px !important;
+}
+
+.mh-contenedor > section.mh-tarjeta p,
+.mh-contenedor > div.mh-tarjeta p,
+.mh-zona-superior > section.mh-tarjeta p,
+.mh-zona-superior > div.mh-tarjeta p {
+    margin: 4px 0 !important;
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+.mh-contenedor > div.mh-tarjeta .mh-guardar,
+.mh-zona-superior > div.mh-tarjeta .mh-guardar {
+    margin-top: 5px !important;
+    padding: 8px 12px !important;
+}
+
+/* DISTRIBUCIÓN PRINCIPAL:
+   CALENDARIO IZQUIERDA / IMPUTAR HORAS DERECHA */
 
 .mh-principal {
     display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
-    gap: 20px;
+    grid-template-columns: minmax(0, 1.1fr) minmax(300px, 0.9fr);
+    gap: 14px;
     align-items: start;
-    margin-bottom: 22px;
+    margin-bottom: 14px;
 }
 
 .mh-calendario,
 .mh-formulario-tarjeta {
-    padding: 22px;
+    padding: 13px;
     min-width: 0;
 }
 
@@ -115,31 +169,31 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 14px;
+    gap: 10px;
 }
 
 .mh-calendario-cabecera h2,
 .mh-formulario-titulo h2,
 .mh-historial-cabecera h2 {
     margin: 0;
-    font-size: 17px;
+    font-size: 16px;
     font-weight: 700;
     color: #263747;
 }
 
 .mh-meses {
     display: flex;
-    gap: 6px;
+    gap: 5px;
 }
 
 .mh-meses a {
-    width: 32px;
-    height: 32px;
+    width: 29px;
+    height: 29px;
     display: flex;
     justify-content: center;
     align-items: center;
     border: 1px solid #e2e8f0;
-    border-radius: 7px;
+    border-radius: 6px;
     background: #fff;
     color: #526779;
     text-decoration: none;
@@ -151,21 +205,21 @@
 }
 
 .mh-instruccion {
-    margin: 8px 0 19px;
+    margin: 6px 0 11px;
     color: #8491a0;
-    font-size: 12px;
+    font-size: 11px;
 }
 
 .mh-cuadricula {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    gap: 6px;
+    gap: 4px;
 }
 
 .mh-nombre-dia {
-    padding: 7px 0 12px;
+    padding: 4px 0 7px;
     color: #8491a0;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 700;
     text-align: center;
 }
@@ -175,17 +229,14 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
-
+    gap: 2px;
     width: 100%;
     min-width: 0;
-    min-height: 57px;
-    padding: 6px 2px;
-
+    min-height: 45px;
+    padding: 4px 2px;
     border: 1px solid #e6ebf1;
-    border-radius: 8px;
+    border-radius: 6px;
     background: #fff;
-
     color: #41566b;
     font: inherit;
     cursor: default;
@@ -193,13 +244,13 @@
 }
 
 .mh-numero {
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
 }
 
 .mh-dia small {
     color: #0891b2;
-    font-size: 10px;
+    font-size: 9px;
     font-weight: 600;
 }
 
@@ -227,10 +278,7 @@
 
 .mh-dia-seleccionable {
     cursor: pointer;
-    transition:
-        border-color .15s,
-        background-color .15s,
-        transform .15s;
+    transition: border-color .15s, background-color .15s, transform .15s;
 }
 
 .mh-dia-seleccionable:hover {
@@ -263,22 +311,22 @@
 
 .mh-leyenda {
     display: flex;
-    gap: 12px;
+    gap: 9px;
     flex-wrap: wrap;
-    margin-top: 19px;
+    margin-top: 12px;
 }
 
 .mh-leyenda span {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     color: #718096;
-    font-size: 11px;
+    font-size: 10px;
 }
 
 .mh-leyenda-cuadro {
-    width: 11px;
-    height: 11px;
+    width: 10px;
+    height: 10px;
     border-radius: 3px;
     display: inline-block;
 }
@@ -299,12 +347,12 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
-    margin-top: 19px;
-    padding-top: 14px;
+    gap: 10px;
+    margin-top: 12px;
+    padding-top: 10px;
     border-top: 1px solid #edf0f4;
     color: #68798a;
-    font-size: 12px;
+    font-size: 11px;
 }
 
 .mh-limpiar {
@@ -321,16 +369,16 @@
     text-decoration: underline;
 }
 
-/* FORMULARIO */
+/* FORMULARIO IMPUTAR HORAS */
 
 .mh-formulario-titulo {
-    margin-bottom: 21px;
+    margin-bottom: 12px;
 }
 
 .mh-formulario-titulo h2 {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 8px;
 }
 
 .mh-formulario-titulo h2 i {
@@ -338,22 +386,22 @@
 }
 
 .mh-formulario-titulo p {
-    margin: 8px 0 0;
+    margin: 5px 0 0;
     color: #8190a1;
-    font-size: 12px;
-    line-height: 1.6;
+    font-size: 11px;
+    line-height: 1.4;
 }
 
 .mh-campo {
     display: flex;
     flex-direction: column;
-    gap: 7px;
-    margin-bottom: 17px;
+    gap: 5px;
+    margin-bottom: 10px;
 }
 
 .mh-campo label {
     color: #415267;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
 }
 
@@ -362,33 +410,42 @@
     font-weight: 400;
 }
 
-.mh-input {
+.mh-input,
+.mh-campo input,
+.mh-campo select,
+.mh-campo textarea {
     display: block;
     width: 100%;
-    min-height: 41px;
-    padding: 10px 12px;
+    min-height: 35px;
+    padding: 7px 9px;
     border: 1px solid #d7e0e8;
-    border-radius: 8px;
+    border-radius: 6px;
     background: white;
     color: #263747;
     font: inherit;
-    font-size: 13px;
+    font-size: 12px;
     box-sizing: border-box;
 }
 
-.mh-input:focus {
+.mh-input:focus,
+.mh-campo input:focus,
+.mh-campo select:focus,
+.mh-campo textarea:focus {
     outline: none;
     border-color: #0891b2;
     box-shadow: 0 0 0 3px rgba(8, 145, 178, .10);
 }
 
-.mh-input:disabled {
+.mh-input:disabled,
+.mh-campo input:disabled,
+.mh-campo select:disabled {
     background: #f4f6f8;
     color: #9aa6b3;
 }
 
-textarea.mh-input {
-    min-height: 80px;
+textarea.mh-input,
+.mh-campo textarea {
+    min-height: 60px;
     resize: vertical;
 }
 
@@ -397,37 +454,34 @@ textarea.mh-input {
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    margin-top: 22px;
-    padding: 14px 0;
+    margin-top: 12px;
+    padding: 10px 0;
     border-top: 1px solid #e8edf2;
 }
 
 .mh-total span {
     color: #68798a;
-    font-size: 12px;
+    font-size: 11px;
 }
 
 .mh-total strong {
     color: #0891b2;
-    font-size: 18px;
+    font-size: 16px;
 }
 
 .mh-guardar {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 9px;
-
+    gap: 8px;
     width: 100%;
-    padding: 13px 18px;
-
+    padding: 10px 14px;
     background: #0891b2;
     border: 0;
-    border-radius: 8px;
-
+    border-radius: 7px;
     color: white;
     font: inherit;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 700;
     cursor: pointer;
 }
@@ -442,36 +496,36 @@ textarea.mh-input {
 }
 
 .mh-aviso {
-    padding: 16px;
-    border-radius: 8px;
+    padding: 12px;
+    border-radius: 7px;
     background: #fff7ed;
     color: #9a571b;
-    font-size: 13px;
+    font-size: 12px;
 }
 
 /* HISTORIAL */
 
 .mh-historial {
-    padding: 22px;
+    padding: 15px;
 }
 
 .mh-historial-cabecera {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
-    margin-bottom: 18px;
+    gap: 12px;
+    margin-bottom: 10px;
 }
 
 .mh-historial-cabecera h2 {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 8px;
 }
 
 .mh-historial-cabecera span {
     color: #8190a1;
-    font-size: 12px;
+    font-size: 11px;
 }
 
 .mh-tabla-contenedor {
@@ -486,18 +540,18 @@ textarea.mh-input {
 }
 
 .mh-tabla th {
-    padding: 12px;
+    padding: 8px 9px;
     border-bottom: 1px solid #dce4ec;
     color: #718096;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 700;
 }
 
 .mh-tabla td {
-    padding: 13px 12px;
+    padding: 9px;
     border-bottom: 1px solid #edf1f5;
     color: #526779;
-    font-size: 12px;
+    font-size: 11px;
 }
 
 .mh-tabla td strong {
@@ -510,26 +564,26 @@ textarea.mh-input {
 }
 
 .mh-historial-vacio {
-    padding: 33px 15px;
+    padding: 22px 12px;
     text-align: center;
     color: #8491a0;
 }
 
 .mh-historial-vacio i {
-    font-size: 28px;
+    font-size: 24px;
 }
 
 .mh-historial-vacio p {
-    font-size: 13px;
+    font-size: 12px;
 }
 
 /* MENSAJES Y ERRORES */
 
 .mh-mensaje {
-    margin-bottom: 14px;
-    padding: 12px 15px;
-    border-radius: 8px;
-    font-size: 13px;
+    margin-bottom: 10px;
+    padding: 9px 12px;
+    border-radius: 7px;
+    font-size: 12px;
 }
 
 .mh-mensaje-ok {
@@ -541,7 +595,7 @@ textarea.mh-input {
 .mh-error,
 .mh-campo .errorlist {
     color: #b91c1c;
-    font-size: 12px;
+    font-size: 11px;
 }
 
 .mh-mensaje-error {
@@ -553,19 +607,167 @@ textarea.mh-input {
     padding-left: 17px;
 }
 
-/* RESPONSIVE */
+/* TABLETS */
 
 @media (max-width: 900px) {
+    .mh-zona-superior {
+        grid-template-columns: 1fr 1fr;
+    }
+
     .mh-principal {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr) minmax(280px, 0.9fr);
     }
 }
 
+/* =========================================
+   CALENDARIO E IMPUTAR HORAS COMPACTOS
+   ========================================= */
+
+/* Distribución principal */
+.mh-principal {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(270px, 0.85fr);
+    gap: 12px;
+    align-items: start;
+    margin-bottom: 14px;
+}
+
+/* Tarjetas */
+.mh-calendario,
+.mh-formulario-tarjeta {
+    padding: 10px !important;
+    min-width: 0;
+}
+
+/* Cabeceras */
+.mh-calendario-cabecera {
+    margin-bottom: 5px;
+}
+
+.mh-calendario-cabecera h2,
+.mh-formulario-titulo h2 {
+    font-size: 14px !important;
+    margin-bottom: 4px;
+}
+
+/* Textos de introducción */
+.mh-instruccion,
+.mh-formulario-titulo p {
+    font-size: 10px !important;
+    line-height: 1.3;
+    margin: 4px 0 7px !important;
+}
+
+/* Cuadrícula */
+.mh-cuadricula {
+    gap: 3px !important;
+}
+
+.mh-nombre-dia {
+    font-size: 9px !important;
+    padding: 2px 0 4px !important;
+}
+
+.mh-dia {
+    min-height: 32px !important;
+    padding: 2px !important;
+    gap: 1px !important;
+    border-radius: 4px !important;
+}
+
+.mh-numero {
+    font-size: 10px !important;
+}
+
+.mh-dia small {
+    font-size: 8px !important;
+    line-height: 1;
+}
+
+/* Navegación mensual */
+.mh-meses a {
+    width: 25px;
+    height: 25px;
+}
+
+/* Leyenda y selección */
+.mh-leyenda {
+    gap: 7px !important;
+    margin-top: 7px !important;
+}
+
+.mh-leyenda span {
+    font-size: 9px !important;
+}
+
+.mh-seleccion-info {
+    margin-top: 7px !important;
+    padding-top: 7px !important;
+    font-size: 10px !important;
+}
+
+.mh-limpiar {
+    font-size: 10px !important;
+}
+
+/* Formulario */
+.mh-formulario-titulo {
+    margin-bottom: 8px !important;
+}
+
+.mh-campo {
+    margin-bottom: 7px !important;
+    gap: 3px !important;
+}
+
+.mh-campo label {
+    font-size: 10px !important;
+}
+
+.mh-campo input,
+.mh-campo select,
+.mh-campo textarea {
+    min-height: 30px !important;
+    padding: 4px 7px !important;
+    font-size: 11px !important;
+}
+
+.mh-campo textarea {
+    min-height: 45px !important;
+}
+
+.mh-total {
+    margin: 7px 0 !important;
+    padding: 7px 0 !important;
+}
+
+.mh-total span {
+    font-size: 10px !important;
+}
+
+.mh-total strong {
+    font-size: 14px !important;
+}
+
+.mh-formulario-tarjeta .mh-guardar {
+    padding: 8px 10px !important;
+    font-size: 11px !important;
+}
+
+/* TABLETS */
+@media (max-width: 900px) {
+    .mh-principal {
+        grid-template-columns: minmax(0, 1fr) minmax(240px, 0.9fr);
+        gap: 10px;
+    }
+}
+
+/* MÓVILES */
 @media (max-width: 600px) {
 
     .mh-contenedor {
-        margin-top: 22px;
-        padding: 0 12px 35px;
+        margin: 12px auto;
+        padding: 0 10px 20px;
     }
 
     .mh-cabecera {
@@ -574,15 +776,16 @@ textarea.mh-input {
     }
 
     .mh-cabecera h1 {
-        font-size: 22px;
+        font-size: 21px;
     }
 
     .mh-resumen {
-        gap: 8px;
+        grid-template-columns: 1fr;
+        gap: 7px;
     }
 
     .mh-resumen-tarjeta {
-        padding: 12px;
+        padding: 10px;
     }
 
     .mh-resumen-tarjeta span {
@@ -593,27 +796,13 @@ textarea.mh-input {
         font-size: 17px;
     }
 
-    .mh-calendario,
-    .mh-formulario-tarjeta,
-    .mh-historial {
-        padding: 14px;
-    }
-
-    .mh-cuadricula {
-        gap: 3px;
+    .mh-zona-superior,
+    .mh-principal {
+        grid-template-columns: 1fr;
     }
 
     .mh-dia {
-        min-height: 46px;
-        border-radius: 6px;
-    }
-
-    .mh-numero {
-        font-size: 12px;
-    }
-
-    .mh-dia small {
-        font-size: 8px;
+        min-height: 38px !important;
     }
 
     .mh-tabla {

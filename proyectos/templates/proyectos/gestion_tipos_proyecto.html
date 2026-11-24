@@ -1,3 +1,4 @@
+
 {% extends 'base.html' %}
 {% load static %}
 
@@ -6,16 +7,45 @@ Administración de tipos de proyecto - Gesproy
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet"
-      href="{% static 'css/tipos_proyecto.css' %}">
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/formularios.css' %}">
+<link rel="stylesheet" href="{% static 'css/listado_proyectos.css' %}">
+<link rel="stylesheet" href="{% static 'css/tipos_proyecto.css' %}">
+
+<style>
+    #panel-filtros-tipos[hidden] {
+        display: none !important;
+    }
+
+    /* FONDO BLANCO DE ORDENACIÓN Y PAGINACIÓN */
+    .proceso-contenedor .listado-controles-tabla {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+        padding: 12px 15px;
+        border-radius: 8px;
+        box-sizing: border-box;
+    }
+
+    .proceso-contenedor .listado-selector-pagina {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+    }
+
+    .proceso-contenedor .listado-selector-pagina select {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+        color: #334155;
+    }
+</style>
 {% endblock %}
+
 
 {% block content %}
 
-<div class="tipos-contenedor">
+<div class="proceso-contenedor">
 
     <!-- CABECERA -->
-    <div class="tipos-cabecera">
+    <div class="proceso-cabecera">
 
         <div>
             <h1>
@@ -24,39 +54,178 @@ Administración de tipos de proyecto - Gesproy
             </h1>
 
             <p>
-                Administra los tipos de proyecto
-                disponibles en Gesproy.
+                Administra los tipos de proyecto disponibles en Gesproy.
             </p>
         </div>
 
-        <button type="button"
-                class="tipos-boton-anadir"
-                id="abrir-modal-tipo">
+        <div class="investigadores-cabecera-derecha">
 
-            <i class="bi bi-plus-circle"></i>
-            Añadir tipo
+            <!-- TOTAL -->
+            <span class="listado-total">
+                <i class="bi bi-collection"></i>
+                Total: {{ total_resultados }}
+            </span>
 
-        </button>
+            <!-- BOTÓN FILTROS -->
+            <button type="button"
+                    id="toggle-filtros-tipos"
+                    class="listado-boton-filtros"
+                    aria-expanded="false"
+                    aria-controls="panel-filtros-tipos">
+
+                <i class="bi bi-funnel"></i>
+                Filtros
+                <i class="bi bi-chevron-down listado-filtros-flecha"></i>
+
+            </button>
+
+            <!-- AÑADIR TIPO -->
+            <button type="button"
+                    class="boton-principal"
+                    id="abrir-modal-tipo">
+
+                <i class="bi bi-plus-circle"></i>
+                Añadir tipo
+
+            </button>
+
+        </div>
 
     </div>
 
-    <!-- CONTADOR -->
-    <div class="tipos-contador">
 
-        <i class="bi bi-collection"></i>
-        Total: {{ tipos|length }}
+    <!-- PANEL DE FILTROS -->
+    <section id="panel-filtros-tipos"
+             class="listado-panel-filtros"
+             hidden>
+
+        <form method="get" class="listado-formulario">
+
+            <input type="hidden" name="orden" value="{{ orden }}">
+            <input type="hidden" name="por_pagina" value="{{ por_pagina }}">
+
+            <!-- NOMBRE DEL TIPO -->
+            <div class="listado-campo listado-campo-busqueda">
+
+                <label for="filtro-tipo">
+                    Tipo de proyecto
+                </label>
+
+                <div class="listado-input-icono">
+
+                    <i class="bi bi-folder2"></i>
+
+                    <input type="text"
+                           id="filtro-tipo"
+                           name="tipo"
+                           value="{{ request.GET.tipo }}"
+                           placeholder="Nombre del tipo de proyecto">
+
+                </div>
+
+            </div>
+
+            <!-- ACCIONES -->
+            <div class="listado-acciones-filtro">
+
+                <button type="submit" class="listado-boton-buscar">
+                    <i class="bi bi-search"></i>
+                    Aplicar
+                </button>
+
+                <a href="{% url 'gestion_tipos_proyecto' %}"
+                   class="listado-boton-limpiar">
+                    Limpiar
+                </a>
+
+            </div>
+
+        </form>
+
+    </section>
+
+
+    <!-- CONTROLES DE TABLA -->
+    <div class="listado-controles-tabla">
+
+        <!-- ORDEN ALFABÉTICO -->
+        <form method="get" class="listado-selector-pagina">
+
+            <input type="hidden"
+                   name="tipo"
+                   value="{{ request.GET.tipo }}">
+
+            <input type="hidden"
+                   name="por_pagina"
+                   value="{{ por_pagina }}">
+
+            <label for="orden-tipos">
+                Ordenar por:
+            </label>
+
+            <select name="orden"
+                    id="orden-tipos"
+                    onchange="this.form.submit()">
+
+                <option value="asc"
+                    {% if orden == "asc" %}selected{% endif %}>
+                    Nombre A → Z
+                </option>
+
+                <option value="desc"
+                    {% if orden == "desc" %}selected{% endif %}>
+                    Nombre Z → A
+                </option>
+
+            </select>
+
+        </form>
+
+
+        <!-- RESULTADOS POR PÁGINA -->
+        <form method="get" class="listado-selector-pagina">
+
+            <input type="hidden"
+                   name="tipo"
+                   value="{{ request.GET.tipo }}">
+
+            <input type="hidden"
+                   name="orden"
+                   value="{{ orden }}">
+
+            <label for="por-pagina-tipos">
+                Mostrar:
+            </label>
+
+            <select name="por_pagina"
+                    id="por-pagina-tipos"
+                    onchange="this.form.submit()">
+
+                {% for cantidad in por_pagina_opciones %}
+
+                    <option value="{{ cantidad }}"
+                        {% if por_pagina == cantidad %}selected{% endif %}>
+                        {{ cantidad }}
+                    </option>
+
+                {% endfor %}
+
+            </select>
+
+        </form>
 
     </div>
 
-    <!-- LISTADO -->
-    <div class="tipos-tabla-contenedor">
 
-        <table class="tipos-tabla">
+    <!-- TABLA DE TIPOS DE PROYECTO -->
+    <div class="proceso-tabla-contenedor">
+
+        <table class="proceso-tabla">
 
             <thead>
                 <tr>
                     <th>Tipo de proyecto</th>
-                    <th class="tipos-acciones">Acciones</th>
+                    <th>Acciones</th>
                 </tr>
             </thead>
 
@@ -67,24 +236,24 @@ Administración de tipos de proyecto - Gesproy
                 <tr>
 
                     <td>
-
-                        <i class="bi bi-folder2 tipos-icono"></i>
-
-                        {{ tipo.nombre }}
-
+                        <strong>
+                            <i class="bi bi-folder2 tipos-icono"></i>
+                            {{ tipo.nombre }}
+                        </strong>
                     </td>
 
-                    <!-- ELIMINAR TIPO -->
-                    <td class="tipos-acciones">
+                    <!-- ELIMINAR -->
+                    <td class="proceso-opciones">
 
                         <form method="post"
                               action="{% url 'eliminar_tipo_proyecto' tipo.id %}"
+                              style="display: inline;"
                               onsubmit="return confirm('¿Seguro que deseas eliminar este tipo de proyecto?');">
 
                             {% csrf_token %}
 
                             <button type="submit"
-                                    class="tipos-boton-eliminar"
+                                    class="boton-icono borrar"
                                     title="Eliminar tipo de proyecto"
                                     aria-label="Eliminar {{ tipo.nombre }}">
 
@@ -101,7 +270,7 @@ Administración de tipos de proyecto - Gesproy
                 {% empty %}
 
                 <tr>
-                    <td colspan="2" class="tipos-vacio">
+                    <td colspan="2" class="proceso-vacio">
                         No hay tipos de proyecto registrados.
                     </td>
                 </tr>
@@ -114,7 +283,41 @@ Administración de tipos de proyecto - Gesproy
 
     </div>
 
-    <!-- REGRESAR -->
+
+    <!-- PAGINACIÓN -->
+    <div class="listado-paginacion">
+
+        <span>
+            Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+            · {{ total_resultados }} resultados
+        </span>
+
+        <div>
+
+            {% if pagina.has_previous %}
+
+                <a href="?pagina={{ pagina.previous_page_number }}&amp;tipo={{ request.GET.tipo|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}">
+                    <i class="bi bi-chevron-left"></i>
+                    Anterior
+                </a>
+
+            {% endif %}
+
+            {% if pagina.has_next %}
+
+                <a href="?pagina={{ pagina.next_page_number }}&amp;tipo={{ request.GET.tipo|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}">
+                    Siguiente
+                    <i class="bi bi-chevron-right"></i>
+                </a>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    <!-- VOLVER A ADMINISTRACIÓN -->
     <div class="tipos-pie">
 
         <a href="{% url 'panel_administracion' %}"
@@ -201,34 +404,54 @@ Administración de tipos de proyecto - Gesproy
 </dialog>
 
 
-<!-- JAVASCRIPT DEL MODAL -->
-
+<!-- JAVASCRIPT -->
 <script>
+document.addEventListener("DOMContentLoaded", function () {
 
-    const modalTipo = document.getElementById(
-        "modal-tipo"
-    );
+    // DESPLEGABLE DE FILTROS
+    const botonFiltros = document.getElementById("toggle-filtros-tipos");
+    const panelFiltros = document.getElementById("panel-filtros-tipos");
 
-    const botonAbrir = document.getElementById(
-        "abrir-modal-tipo"
-    );
+    if (botonFiltros && panelFiltros) {
 
-    const botonCerrar = document.getElementById(
-        "cerrar-modal-tipo"
-    );
+        panelFiltros.hidden = true;
+        botonFiltros.setAttribute("aria-expanded", "false");
 
-    botonAbrir.addEventListener("click", function() {
-        modalTipo.showModal();
-    });
+        botonFiltros.addEventListener("click", function () {
 
-    botonCerrar.addEventListener("click", function() {
-        modalTipo.close();
-    });
+            panelFiltros.hidden = !panelFiltros.hidden;
 
-    {% if formulario.errors %}
-        modalTipo.showModal();
-    {% endif %}
+            botonFiltros.setAttribute(
+                "aria-expanded",
+                String(!panelFiltros.hidden)
+            );
 
+        });
+    }
+
+
+    // MODAL DE AÑADIR TIPO
+    const modalTipo = document.getElementById("modal-tipo");
+    const botonAbrir = document.getElementById("abrir-modal-tipo");
+    const botonCerrar = document.getElementById("cerrar-modal-tipo");
+
+    if (modalTipo && botonAbrir && botonCerrar) {
+
+        botonAbrir.addEventListener("click", function () {
+            modalTipo.showModal();
+        });
+
+        botonCerrar.addEventListener("click", function () {
+            modalTipo.close();
+        });
+
+        {% if formulario.errors %}
+            modalTipo.showModal();
+        {% endif %}
+
+    }
+
+});
 </script>
 
 {% endblock %}

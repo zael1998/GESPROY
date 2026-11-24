@@ -3192,31 +3192,69 @@ def gestion_tipos_participacion(request):
 # ADMINISTRACIÓN DE ÁREAS
 # ==========================================
 
+
 @staff_member_required
 def gestion_areas(request):
 
-    areas = Area.objects.all().order_by("nombre")
+    # CONSULTA INICIAL
+    areas = Area.objects.all()
 
+    # ALTA DE UNA NUEVA ÁREA
     if request.method == "POST":
 
         formulario = CrearAreaForm(request.POST)
 
         if formulario.is_valid():
-
             formulario.save()
-
             return redirect("gestion_areas")
 
     else:
-
         formulario = CrearAreaForm()
+
+    # FILTRO POR NOMBRE
+    nombre = request.GET.get("area", "").strip()
+
+    if nombre:
+        areas = areas.filter(nombre__icontains=nombre)
+
+    # ORDEN ALFABÉTICO
+    orden = request.GET.get("orden", "asc")
+
+    if orden == "desc":
+        areas = areas.order_by("-nombre")
+    else:
+        orden = "asc"
+        areas = areas.order_by("nombre")
+
+    # TOTAL DE RESULTADOS
+    total_resultados = areas.count()
+
+    # RESULTADOS POR PÁGINA
+    por_pagina_opciones = [10, 20, 50]
+
+    try:
+        por_pagina = int(request.GET.get("por_pagina", 10))
+    except (TypeError, ValueError):
+        por_pagina = 10
+
+    if por_pagina not in por_pagina_opciones:
+        por_pagina = 10
+
+    # PAGINACIÓN
+    paginador = Paginator(areas, por_pagina)
+    pagina = paginador.get_page(request.GET.get("pagina"))
 
     return render(
         request,
         "proyectos/gestion_areas.html",
         {
-            "areas": areas,
+            "areas": pagina.object_list,
             "formulario": formulario,
+            "pagina": pagina,
+            "total_resultados": total_resultados,
+            "por_pagina": por_pagina,
+            "por_pagina_opciones": por_pagina_opciones,
+            "orden": orden,
         }
     )
 

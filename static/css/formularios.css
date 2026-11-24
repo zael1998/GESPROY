@@ -654,3 +654,86 @@
         margin: 14px;
     }
 }
+
+
+/* FILTROS - GESTIÓN DE INVESTIGADORES */
+
+.investigadores-panel-filtros {
+    width: 100%;
+    margin-bottom: 16px;
+}
+
+.investigadores-cabecera-filtros {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+}
+
+.investigadores-panel-filtros .listado-panel-filtros {
+    margin-top: 10px;
+}
+
+.investigadores-panel-filtros .listado-formulario {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    align-items: end;
+}
+
+.investigadores-panel-filtros .listado-campo {
+    min-width: 0;
+}
+
+.investigadores-panel-filtros .listado-acciones-filtro {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+}
+
+@media (max-width: 850px) {
+    .investigadores-panel-filtros .listado-formulario {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 550px) {
+    .investigadores-panel-filtros .listado-formulario {
+        grid-template-columns: 1fr;
+    }
+
+    .investigadores-panel-filtros .listado-acciones-filtro {
+        grid-column: auto;
+        justify-content: flex-start;
+    }
+}
+
+
+/* CABECERA GESTIÓN DE INVESTIGADORES */
+
+.investigadores-cabecera-derecha {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.investigadores-cabecera-derecha .listado-total {
+    white-space: nowrap;
+}
+
+.investigadores-cabecera-derecha .listado-boton-filtros {
+    white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+    .investigadores-cabecera-derecha {
+        justify-content: flex-start;
+        width: 100%;
+    }
+}
+
+
+

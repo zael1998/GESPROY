@@ -123,6 +123,41 @@ Listado de proyectos - Gesproy
 
             </div>
 
+
+        <div class="listado-campo">
+            <label for="listado-organismo">Organismo</label>
+            <select id="listado-organismo" name="organismo">
+                <option value="">Todos los organismos</option>
+                <option value="sin_organismo"
+                    {% if organismo_actual == "sin_organismo" %}selected{% endif %}>
+                    Sin organismo
+                </option>
+                {% for id, nombre in organismos %}
+                    <option value="{{ id }}"
+                        {% if organismo_actual == id|stringformat:"s" %}selected{% endif %}>
+                        {{ nombre }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="listado-campo">
+            <label for="listado-tipo">Tipo de proyecto</label>
+            <select id="listado-tipo" name="tipo">
+                <option value="">Todos los tipos</option>
+                <option value="sin_tipo"
+                    {% if tipo_actual == "sin_tipo" %}selected{% endif %}>
+                    Sin tipo especificado
+                </option>
+                {% for id, nombre in tipos_proyecto %}
+                    <option value="{{ id }}"
+                        {% if tipo_actual == id|stringformat:"s" %}selected{% endif %}>
+                        {{ nombre }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
             <div class="listado-acciones-filtro">
 
                 <button type="submit"

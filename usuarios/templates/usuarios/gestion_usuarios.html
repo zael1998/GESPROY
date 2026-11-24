@@ -26,7 +26,7 @@
         </form>
         <div class="gu-tabla-desplazable">
             <table class="gu-tabla">
-                <thead><tr><th>Usuario</th><th>Tipo de cuenta</th><th>Estado</th><th>Acciones</th></tr></thead>
+                <thead><tr><th>Usuario</th><th>Roles de Cuenta</th><th>Estado</th><th>Acciones</th></tr></thead>
                 <tbody>
                 {% for cuenta in pagina %}
                 <tr>
@@ -45,6 +45,12 @@
                             {% endif %}
                             {% if cuenta.es_administrativo %}
                                 <span class="gu-insignia gu-administrativo">Administrativo</span>
+                            {% endif %}
+                            {% if cuenta.es_gerente %}
+                                <span class="gu-insignia gu-administrativo">Gerente</span>
+                            {% endif %}
+                            {% if cuenta.es_visor %}
+                                <span class="gu-insignia gu-administrativo">Visor</span>
                             {% endif %}
                             {% if cuenta.es_investigador %}
                                 <span class="gu-insignia gu-normal">Investigador</span>

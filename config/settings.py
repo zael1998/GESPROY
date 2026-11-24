@@ -76,6 +76,8 @@ MIDDLEWARE = [
     # Las vistas de la API que gestionan su propia autenticación
     # deben utilizar @login_not_required.
     "django.contrib.auth.middleware.LoginRequiredMiddleware",
+    "usuarios.middleware.RolActivoMiddleware"
+
 ]
 
 
@@ -243,6 +245,26 @@ CSRF_TRUSTED_ORIGINS = [
     "http://10.0.2.2:5173",
     "http://10.0.2.2:8000",
 ]
+
+# ==========================================
+# LDEAP Autenticacion
+# ==========================================
+"""
+LDAP_SERVER_URI = env("LDAP_SERVER_URI")
+LDAP_BASE_DN = env("LDAP_BASE_DN")
+
+
+LDAP_BIND_DN = env("LDAP_BIND_DN", default="")
+LDAP_BIND_PASSWORD = env("LDAP_BIND_PASSWORD", default="")
+
+
+LDAP_CONNECT_TIMEOUT = env.int("LDAP_CONNECT_TIMEOUT", default=5)
+
+AUTHENTICATION_BACKENDS = [
+    "accounts.backends.CesgaLDAPBackend",
+    "django.contrib.auth.backends.ModelBackend",
+]"""
+
 
 
 # ==========================================

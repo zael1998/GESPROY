@@ -69,7 +69,7 @@ class CrearUsuarioForm(UserCreationForm):
 
     class Meta(UserCreationForm.Meta):
         model = Usuario
-        fields = ("username", "first_name", "last_name", "email")
+        fields = ("username", "dni", "first_name", "last_name", "email")
         labels = {
             "username": "Nombre de usuario",
             "dni" : "DNI/NIE",
@@ -107,7 +107,7 @@ class EditarUsuarioForm(forms.ModelForm):
 
     class Meta:
         model = Usuario
-        fields = ("first_name", "last_name", "email", "is_active")
+        fields = ( "dni", "first_name", "last_name", "email", "is_active")
         labels = {
             "dni" : "DNI/NIE",
             "first_name": "Nombre",

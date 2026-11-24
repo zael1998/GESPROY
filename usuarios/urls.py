@@ -8,4 +8,5 @@ urlpatterns = [
     path("investigadores/<int:id>/estado/", views.cambiar_estado_investigador, name="cambiar_estado_investigador"),
     path("login/", LoginView.as_view(template_name="usuarios/login.html", redirect_authenticated_user=True), name="login"),
     path("logout/",LogoutView.as_view(next_page="login"),name="logout"),
+    path("cambiar-rol/", views.cambiar_rol_activo, name="cambiar_rol_activo")
 ]

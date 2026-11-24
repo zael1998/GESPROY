@@ -87,6 +87,14 @@ class Usuario(AbstractUser):
     def es_administrativo(self) -> bool:
         return self.tiene_rol("ADMINISTRATIVO")
 
+    @property
+    def es_gerente(self) -> bool:
+        return self.tiene_rol("GERENTE")
+
+    @property
+    def es_visor(self) -> bool:
+        return self.tiene_rol("VISOR")
+
 
 
 class Investigador(models.Model):

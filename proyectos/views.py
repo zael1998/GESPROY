@@ -2867,22 +2867,86 @@ def panel_administracion(request):
 @staff_member_required
 def gestion_socios(request):
 
+    # TOTAL GENERAL DE SOCIOS
+    total_socios = Socio.objects.count()
+
+    # CONSULTA DE SOCIOS Y CONTACTOS
     socios = Socio.objects.prefetch_related(
         Prefetch(
             "contactosocio_set",
             queryset=ContactoSocio.objects.order_by("id"),
             to_attr="contactos"
         )
-    ).order_by("nombre_empresa")
+    )
+
+    # FILTRO POR NOMBRE DE EMPRESA
+    nombre = request.GET.get("socio", "").strip()
+
+    if nombre:
+        socios = socios.filter(
+            nombre_empresa__icontains=nombre
+        )
+
+    # FILTRO POR RESPONSABLE
+    responsable = request.GET.get("responsable", "").strip()
+
+    if responsable:
+        socios = socios.filter(
+            Q(contactosocio__nombre__icontains=responsable) |
+            Q(contactosocio__apellido__icontains=responsable)
+        )
+
+    # FILTRO POR CORREO ELECTRÓNICO
+    correo = request.GET.get("correo", "").strip()
+
+    if correo:
+        socios = socios.filter(
+            contactosocio__email__icontains=correo
+        )
+
+    # EVITAR SOCIOS DUPLICADOS
+    socios = socios.distinct()
+
+    # ORDEN ALFABÉTICO
+    orden = request.GET.get("orden", "asc")
+
+    if orden == "desc":
+        socios = socios.order_by("-nombre_empresa")
+    else:
+        orden = "asc"
+        socios = socios.order_by("nombre_empresa")
+
+    # TOTAL DE RESULTADOS FILTRADOS
+    total_resultados = socios.count()
+
+    # RESULTADOS POR PÁGINA
+    por_pagina_opciones = [10, 20, 50]
+
+    try:
+        por_pagina = int(request.GET.get("por_pagina", 10))
+    except (TypeError, ValueError):
+        por_pagina = 10
+
+    if por_pagina not in por_pagina_opciones:
+        por_pagina = 10
+
+    # PAGINACIÓN
+    paginador = Paginator(socios, por_pagina)
+    pagina = paginador.get_page(request.GET.get("pagina"))
 
     return render(
         request,
         "proyectos/gestion_socios.html",
         {
-            "socios": socios,
+            "socios": pagina.object_list,
+            "total_socios": total_socios,
+            "total_resultados": total_resultados,
+            "pagina": pagina,
+            "por_pagina": por_pagina,
+            "por_pagina_opciones": por_pagina_opciones,
+            "orden": orden,
         }
     )
-
 
 # ==========================================
 # AÑADIR SOCIO

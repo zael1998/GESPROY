@@ -1,17 +1,99 @@
+
 {% extends 'base.html' %}
 {% load static %}
 
 {% block title %}
-Añadir investigador
+Añadir investigador - Gesproy
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/formularios.css' %}">
+<link rel="stylesheet" href="{% static 'css/formularios.css' %}?v=8">
+
+<style>
+    /* FORMULARIO DE AÑADIR INVESTIGADOR */
+
+    .formulario-anadir-investigador {
+        max-width: 1100px;
+        width: calc(100% - 40px);
+        margin: 22px auto;
+    }
+
+    .investigador-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        padding: 16px 18px;
+    }
+
+    .investigador-columna {
+        min-width: 0;
+    }
+
+    .investigador-columna .seccion-edicion {
+        margin-bottom: 8px;
+    }
+
+    .investigador-columna .fila-formulario {
+        grid-template-columns: 180px minmax(0, 1fr);
+        gap: 12px;
+        padding: 10px 12px;
+    }
+
+    .investigador-columna .fila-formulario label {
+        text-align: left;
+        font-size: 14px;
+    }
+
+    .investigador-columna .campo-formulario {
+        min-width: 0;
+    }
+
+    .investigador-columna .campo-formulario input,
+    .investigador-columna .campo-formulario select,
+    .investigador-columna .campo-formulario textarea {
+        padding: 8px 10px;
+        font-size: 13px;
+    }
+
+    .investigador-acciones {
+        padding: 14px 18px;
+    }
+
+    @media (max-width: 800px) {
+        .investigador-grid {
+            grid-template-columns: 1fr;
+            gap: 14px;
+        }
+
+        .investigador-columna .fila-formulario {
+            grid-template-columns: 160px minmax(0, 1fr);
+        }
+    }
+
+    @media (max-width: 500px) {
+        .formulario-anadir-investigador {
+            width: calc(100% - 24px);
+        }
+
+        .investigador-grid {
+            padding: 12px;
+        }
+
+        .investigador-columna .fila-formulario {
+            grid-template-columns: 1fr;
+            gap: 6px;
+        }
+
+        .investigador-acciones {
+            padding: 12px;
+        }
+    }
+</style>
 {% endblock %}
 
 {% block content %}
 
-<div class="contenedor-edicion">
+<div class="contenedor-edicion formulario-anadir-investigador">
 
     <div class="cabecera-edicion">
         <h1>
@@ -23,11 +105,8 @@ Añadir investigador
 
     <div class="tarjeta-edicion">
 
-        <div class="seccion-edicion">
-            <h2>Datos personales</h2>
-        </div>
-
         <form method="post" class="formulario-edicion">
+
             {% csrf_token %}
 
             {% if formulario.non_field_errors %}
@@ -36,81 +115,113 @@ Añadir investigador
                 </div>
             {% endif %}
 
-            <div class="fila-formulario">
-                <label for="{{ formulario.last_name.id_for_label }}">
-                    {{ formulario.last_name.label }}{% if formulario.last_name.field.required %} *{% endif %}
-                </label>
-                <div class="campo-formulario">
-                    {{ formulario.last_name }}
-                    {{ formulario.last_name.errors }}
+            <!-- DOS COLUMNAS -->
+            <div class="investigador-grid">
+
+                <!-- DATOS PERSONALES -->
+                <div class="investigador-columna">
+
+                    <div class="seccion-edicion">
+                        <h2>Datos personales</h2>
+                    </div>
+
+                    <div class="fila-formulario">
+                        <label for="{{ formulario.last_name.id_for_label }}">
+                            {{ formulario.last_name.label }}
+                            {% if formulario.last_name.field.required %}*{% endif %}
+                        </label>
+
+                        <div class="campo-formulario">
+                            {{ formulario.last_name }}
+                            {{ formulario.last_name.errors }}
+                        </div>
+                    </div>
+
+                    <div class="fila-formulario">
+                        <label for="{{ formulario.first_name.id_for_label }}">
+                            {{ formulario.first_name.label }}
+                            {% if formulario.first_name.field.required %}*{% endif %}
+                        </label>
+
+                        <div class="campo-formulario">
+                            {{ formulario.first_name }}
+                            {{ formulario.first_name.errors }}
+                        </div>
+                    </div>
+
+                    <div class="fila-formulario">
+                        <label for="{{ formulario.email.id_for_label }}">
+                            {{ formulario.email.label }}
+                            {% if formulario.email.field.required %}*{% endif %}
+                        </label>
+
+                        <div class="campo-formulario">
+                            {{ formulario.email }}
+                            {{ formulario.email.errors }}
+                        </div>
+                    </div>
+
+                    <div class="fila-formulario">
+                        <label for="{{ formulario.is_staff.id_for_label }}">
+                            {{ formulario.is_staff.label }}
+                        </label>
+
+                        <div class="campo-formulario">
+                            {{ formulario.is_staff }}
+                            {{ formulario.is_staff.errors }}
+                        </div>
+                    </div>
+
                 </div>
-            </div>
 
-            <div class="fila-formulario">
-                <label for="{{ formulario.first_name.id_for_label }}">
-                    {{ formulario.first_name.label }}{% if formulario.first_name.field.required %} *{% endif %}
-                </label>
-                <div class="campo-formulario">
-                    {{ formulario.first_name }}
-                    {{ formulario.first_name.errors }}
+                <!-- DATOS DE ACCESO -->
+                <div class="investigador-columna">
+
+                    <div class="seccion-edicion">
+                        <h2>Datos de acceso</h2>
+                    </div>
+
+                    <div class="fila-formulario">
+                        <label for="{{ formulario.username.id_for_label }}">
+                            {{ formulario.username.label }}
+                            {% if formulario.username.field.required %}*{% endif %}
+                        </label>
+
+                        <div class="campo-formulario">
+                            {{ formulario.username }}
+                            {{ formulario.username.errors }}
+                        </div>
+                    </div>
+
+                    <div class="fila-formulario">
+                        <label for="{{ formulario.password1.id_for_label }}">
+                            {{ formulario.password1.label }} *
+                        </label>
+
+                        <div class="campo-formulario">
+                            {{ formulario.password1 }}
+                            {{ formulario.password1.errors }}
+                        </div>
+                    </div>
+
+                    <div class="fila-formulario">
+                        <label for="{{ formulario.password2.id_for_label }}">
+                            {{ formulario.password2.label }} *
+                        </label>
+
+                        <div class="campo-formulario">
+                            {{ formulario.password2 }}
+                            {{ formulario.password2.errors }}
+                        </div>
+                    </div>
+
                 </div>
+
             </div>
 
-            <div class="fila-formulario">
-                <label for="{{ formulario.email.id_for_label }}">
-                    {{ formulario.email.label }}{% if formulario.email.field.required %} *{% endif %}
-                </label>
-                <div class="campo-formulario">
-                    {{ formulario.email }}
-                    {{ formulario.email.errors }}
-                </div>
-            </div>
+            <!-- BOTONES -->
+            <div class="acciones-formulario investigador-acciones">
 
-            <div class="fila-formulario">
-                <label for="{{ formulario.is_staff.id_for_label }}">
-                    {{ formulario.is_staff.label }}
-                </label>
-                <div class="campo-formulario">
-                    {{ formulario.is_staff }}
-                    {{ formulario.is_staff.errors }}
-                </div>
-            </div>
-
-            <div class="seccion-edicion">
-                <h2>Datos de acceso</h2>
-            </div>
-
-            <div class="fila-formulario">
-                <label for="{{ formulario.username.id_for_label }}">
-                    {{ formulario.username.label }}{% if formulario.username.field.required %} *{% endif %}
-                </label>
-                <div class="campo-formulario">
-                    {{ formulario.username }}
-                    {{ formulario.username.errors }}
-                </div>
-            </div>
-
-            <div class="fila-formulario">
-                <label for="{{ formulario.password1.id_for_label }}">
-                    {{ formulario.password1.label }} *
-                </label>
-                <div class="campo-formulario">
-                    {{ formulario.password1 }}
-                    {{ formulario.password1.errors }}
-                </div>
-            </div>
-
-            <div class="fila-formulario">
-                <label for="{{ formulario.password2.id_for_label }}">
-                    {{ formulario.password2.label }} *
-                </label>
-                <div class="campo-formulario">
-                    {{ formulario.password2 }}
-                    {{ formulario.password2.errors }}
-                </div>
-            </div>
-
-            <div class="acciones-formulario">
                 <button type="submit" class="boton-principal">
                     <i class="bi bi-plus-circle"></i>
                     Añadir investigador
@@ -121,10 +232,12 @@ Añadir investigador
                     Restablecer
                 </button>
 
-                <a href="{% url 'gestion_investigadores' %}" class="boton-enlace">
+                <a href="{% url 'gestion_investigadores' %}"
+                   class="boton-enlace">
                     <i class="bi bi-x-circle"></i>
                     Cancelar
                 </a>
+
             </div>
 
         </form>

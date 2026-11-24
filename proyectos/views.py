@@ -621,7 +621,6 @@ def proyectos_en_proceso(request):
 
 # PROYECTOS FINALIZADOS
 
-
 @login_required
 def proyectos_finalizados(request):
     proyectos = Proyecto.objects.filter(
@@ -630,38 +629,79 @@ def proyectos_finalizados(request):
 
     proyectos = proyectos_visibles_para(request.user, proyectos)
 
-    # BÚSQUEDA
-    busqueda = request.GET.get("q", "").strip()
-    if busqueda:
-        proyectos = proyectos.filter(
-            Q(acronimo__icontains=busqueda)
-            | Q(nombre__icontains=busqueda)
-        )
+    # ORGANISMOS: excluir el registro antiguo "Sin definir"
+    organismos = Organismo.objects.exclude(
+        nombre__iexact="Sin definir"
+    ).order_by("nombre")
 
-    # FILTRO POR ORGANISMO
-    organismos = Organismo.objects.order_by("nombre")
+    organismos_ids = set(
+        str(pk) for pk in organismos.values_list("pk", flat=True)
+    )
+
     organismo_actual = request.GET.get("organismo", "").strip()
 
-    if organismo_actual and organismo_actual.isdigit():
-        if organismos.filter(pk=organismo_actual).exists():
+    if organismo_actual == "sin_definir":
+        proyectos = proyectos.filter(organismo__isnull=True)
+    elif organismo_actual:
+        if organismo_actual in organismos_ids:
             proyectos = proyectos.filter(organismo_id=organismo_actual)
         else:
             organismo_actual = ""
     else:
         organismo_actual = ""
 
-    # ORDEN ALFABÉTICO
+    # BÚSQUEDA
+    busqueda = request.GET.get("q", "").strip()
+
+    if busqueda:
+        proyectos = proyectos.filter(
+            Q(acronimo__icontains=busqueda)
+            | Q(nombre__icontains=busqueda)
+        )
+
+    # ORDENACIÓN
+    ordenes_validos = (
+        "asc",
+        "desc",
+        "inicio_reciente",
+        "inicio_antiguo",
+        "fin_reciente",
+        "fin_antiguo",
+    )
+
     orden = request.GET.get("orden", "asc")
-    if orden not in ("asc", "desc"):
+
+    if orden not in ordenes_validos:
         orden = "asc"
 
     if orden == "desc":
-        proyectos = proyectos.order_by(Lower("acronimo").desc(), "pk")
+        proyectos = proyectos.order_by(
+            Lower("acronimo").desc(), "pk"
+        )
+    elif orden == "inicio_reciente":
+        proyectos = proyectos.order_by(
+            F("fecha_inicio").desc(nulls_last=True), "pk"
+        )
+    elif orden == "inicio_antiguo":
+        proyectos = proyectos.order_by(
+            F("fecha_inicio").asc(nulls_last=True), "pk"
+        )
+    elif orden == "fin_reciente":
+        proyectos = proyectos.order_by(
+            F("fecha_fin").desc(nulls_last=True), "pk"
+        )
+    elif orden == "fin_antiguo":
+        proyectos = proyectos.order_by(
+            F("fecha_fin").asc(nulls_last=True), "pk"
+        )
     else:
-        proyectos = proyectos.order_by(Lower("acronimo").asc(), "pk")
+        proyectos = proyectos.order_by(
+            Lower("acronimo").asc(), "pk"
+        )
 
     # PAGINACIÓN
     por_pagina_opciones = [10, 20, 50, 100]
+
     try:
         por_pagina = int(request.GET.get("por_pagina", 20))
     except (TypeError, ValueError):
@@ -688,8 +728,6 @@ def proyectos_finalizados(request):
             "por_pagina_opciones": por_pagina_opciones,
         }
     )
-
-
 
 # PROYECTOS DENEGADOS
 

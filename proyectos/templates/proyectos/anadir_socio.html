@@ -7,12 +7,95 @@ Añadir socio - Gesproy
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/formularios.css' %}">
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/formularios.css' %}?v=8">
+
+<style>
+    /* FORMULARIO DE AÑADIR SOCIO */
+
+    .formulario-anadir-socio {
+        max-width: 1100px;
+        width: calc(100% - 40px);
+        margin: 22px auto;
+    }
+
+    .socio-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        padding: 16px 18px;
+    }
+
+    .socio-columna {
+        min-width: 0;
+    }
+
+    .socio-columna .seccion-edicion {
+        margin-bottom: 8px;
+    }
+
+    .socio-columna .fila-formulario {
+        grid-template-columns: 180px minmax(0, 1fr);
+        gap: 12px;
+        padding: 10px 12px;
+    }
+
+    .socio-columna .fila-formulario label {
+        text-align: left;
+        font-size: 14px;
+    }
+
+    .socio-columna .campo-formulario {
+        min-width: 0;
+    }
+
+    .socio-columna .campo-formulario input,
+    .socio-columna .campo-formulario select,
+    .socio-columna .campo-formulario textarea {
+        padding: 8px 10px;
+        font-size: 13px;
+    }
+
+    .socio-acciones {
+        padding: 14px 18px;
+    }
+
+    @media (max-width: 800px) {
+        .socio-grid {
+            grid-template-columns: 1fr;
+            gap: 14px;
+        }
+
+        .socio-columna .fila-formulario {
+            grid-template-columns: 160px minmax(0, 1fr);
+        }
+    }
+
+    @media (max-width: 500px) {
+        .formulario-anadir-socio {
+            width: calc(100% - 24px);
+        }
+
+        .socio-grid {
+            padding: 12px;
+        }
+
+        .socio-columna .fila-formulario {
+            grid-template-columns: 1fr;
+            gap: 6px;
+        }
+
+        .socio-acciones {
+            padding: 12px;
+        }
+    }
+</style>
 {% endblock %}
+
 
 {% block content %}
 
-<div class="contenedor-edicion">
+<div class="contenedor-edicion formulario-anadir-socio">
 
     <!-- CABECERA -->
     <div class="cabecera-edicion">
@@ -29,6 +112,7 @@ Añadir socio - Gesproy
 
     </div>
 
+
     <div class="tarjeta-edicion">
 
         <form method="post" class="formulario-edicion">
@@ -36,146 +120,173 @@ Añadir socio - Gesproy
             {% csrf_token %}
 
             {% if formulario.non_field_errors %}
-
                 <div class="errores-formulario">
                     {{ formulario.non_field_errors }}
                 </div>
-
             {% endif %}
 
-            <!-- DATOS DEL SOCIO -->
-            <div class="seccion-edicion">
-                <h2>Datos del socio</h2>
-            </div>
 
-            <!-- SOCIO -->
-            <div class="fila-formulario">
+            <!-- DOS COLUMNAS -->
+            <div class="socio-grid">
 
-                <label for="{{ formulario.nombre_empresa.id_for_label }}">
-                    Socio *
-                </label>
 
-                <div class="campo-formulario">
-                    {{ formulario.nombre_empresa }}
-                    {{ formulario.nombre_empresa.errors }}
+                <!-- COLUMNA IZQUIERDA: DATOS DEL SOCIO -->
+                <div class="socio-columna">
+
+                    <div class="seccion-edicion">
+                        <h2>Datos del socio</h2>
+                    </div>
+
+
+                    <!-- NOMBRE DE LA EMPRESA -->
+                    <div class="fila-formulario">
+
+                        <label for="{{ formulario.nombre_empresa.id_for_label }}">
+                            Socio *
+                        </label>
+
+                        <div class="campo-formulario">
+                            {{ formulario.nombre_empresa }}
+                            {{ formulario.nombre_empresa.errors }}
+                        </div>
+
+                    </div>
+
+
+                    <!-- DIRECCIÓN -->
+                    <div class="fila-formulario">
+
+                        <label for="{{ formulario.direccion.id_for_label }}">
+                            Dirección
+                        </label>
+
+                        <div class="campo-formulario">
+                            {{ formulario.direccion }}
+                            {{ formulario.direccion.errors }}
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- COLUMNA DERECHA: DATOS DEL RESPONSABLE -->
+                <div class="socio-columna">
+
+                    <div class="seccion-edicion">
+                        <h2>Datos del responsable</h2>
+                    </div>
+
+
+                    <!-- APELLIDOS -->
+                    <div class="fila-formulario">
+
+                        <label for="{{ formulario.apellido.id_for_label }}">
+                            Apellidos *
+                        </label>
+
+                        <div class="campo-formulario">
+                            {{ formulario.apellido }}
+                            {{ formulario.apellido.errors }}
+                        </div>
+
+                    </div>
+
+
+                    <!-- NOMBRE -->
+                    <div class="fila-formulario">
+
+                        <label for="{{ formulario.nombre.id_for_label }}">
+                            Nombre *
+                        </label>
+
+                        <div class="campo-formulario">
+                            {{ formulario.nombre }}
+                            {{ formulario.nombre.errors }}
+                        </div>
+
+                    </div>
+
+
+                    <!-- TELÉFONO 1 -->
+                    <div class="fila-formulario">
+
+                        <label for="{{ formulario.telefono.id_for_label }}">
+                            Teléfono 1
+                        </label>
+
+                        <div class="campo-formulario">
+                            {{ formulario.telefono }}
+                            {{ formulario.telefono.errors }}
+                        </div>
+
+                    </div>
+
+
+                    <!-- TELÉFONO 2 -->
+                    <div class="fila-formulario">
+
+                        <label for="{{ formulario.telefono2.id_for_label }}">
+                            Teléfono 2
+                        </label>
+
+                        <div class="campo-formulario">
+                            {{ formulario.telefono2 }}
+                            {{ formulario.telefono2.errors }}
+                        </div>
+
+                    </div>
+
+
+                    <!-- FAX -->
+                    <div class="fila-formulario">
+
+                        <label for="{{ formulario.fax.id_for_label }}">
+                            Fax
+                        </label>
+
+                        <div class="campo-formulario">
+                            {{ formulario.fax }}
+                            {{ formulario.fax.errors }}
+                        </div>
+
+                    </div>
+
+
+                    <!-- CORREO -->
+                    <div class="fila-formulario">
+
+                        <label for="{{ formulario.email.id_for_label }}">
+                            Correo electrónico *
+                        </label>
+
+                        <div class="campo-formulario">
+                            {{ formulario.email }}
+                            {{ formulario.email.errors }}
+                        </div>
+
+                    </div>
+
                 </div>
 
             </div>
 
-            <!-- DIRECCIÓN -->
-            <div class="fila-formulario">
 
-                <label for="{{ formulario.direccion.id_for_label }}">
-                    Dirección
-                </label>
-
-                <div class="campo-formulario">
-                    {{ formulario.direccion }}
-                    {{ formulario.direccion.errors }}
-                </div>
-
-            </div>
-
-            <!-- DATOS DEL RESPONSABLE -->
-            <div class="seccion-edicion">
-                <h2>Datos del responsable</h2>
-            </div>
-
-            <!-- APELLIDOS -->
-            <div class="fila-formulario">
-
-                <label for="{{ formulario.apellido.id_for_label }}">
-                    Apellidos *
-                </label>
-
-                <div class="campo-formulario">
-                    {{ formulario.apellido }}
-                    {{ formulario.apellido.errors }}
-                </div>
-
-            </div>
-
-            <!-- NOMBRE -->
-            <div class="fila-formulario">
-
-                <label for="{{ formulario.nombre.id_for_label }}">
-                    Nombre *
-                </label>
-
-                <div class="campo-formulario">
-                    {{ formulario.nombre }}
-                    {{ formulario.nombre.errors }}
-                </div>
-
-            </div>
-
-            <!-- TELÉFONO 1 -->
-            <div class="fila-formulario">
-
-                <label for="{{ formulario.telefono.id_for_label }}">
-                    Teléfono 1
-                </label>
-
-                <div class="campo-formulario">
-                    {{ formulario.telefono }}
-                    {{ formulario.telefono.errors }}
-                </div>
-
-            </div>
-
-            <!-- TELÉFONO 2 -->
-            <div class="fila-formulario">
-
-                <label for="{{ formulario.telefono2.id_for_label }}">
-                    Teléfono 2
-                </label>
-
-                <div class="campo-formulario">
-                    {{ formulario.telefono2 }}
-                    {{ formulario.telefono2.errors }}
-                </div>
-
-            </div>
-
-            <!-- FAX -->
-            <div class="fila-formulario">
-
-                <label for="{{ formulario.fax.id_for_label }}">
-                    Fax
-                </label>
-
-                <div class="campo-formulario">
-                    {{ formulario.fax }}
-                    {{ formulario.fax.errors }}
-                </div>
-
-            </div>
-
-            <!-- CORREO -->
-            <div class="fila-formulario">
-
-                <label for="{{ formulario.email.id_for_label }}">
-                    Correo electrónico *
-                </label>
-
-                <div class="campo-formulario">
-                    {{ formulario.email }}
-                    {{ formulario.email.errors }}
-                </div>
-
-            </div>
-
-            <!-- ACCIONES -->
-            <div class="acciones-formulario">
+            <!-- BOTONES -->
+            <div class="acciones-formulario socio-acciones">
 
                 <button type="submit" class="boton-principal">
+
                     <i class="bi bi-plus-circle"></i>
                     Añadir socio
+
                 </button>
 
                 <button type="reset" class="boton-secundario">
+
                     <i class="bi bi-arrow-counterclockwise"></i>
                     Restablecer
+
                 </button>
 
                 <a href="{% url 'gestion_socios' %}"

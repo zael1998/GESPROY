@@ -36,6 +36,35 @@ Administración de organismos - Gesproy
         background-color: #ffffff !important;
         color: #334155;
     }
+
+    .organismos-cabecera-controles {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .organismos-cabecera-controles .tipos-contador {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0;
+        white-space: nowrap;
+        min-height: 40px;
+        box-sizing: border-box;
+    }
+
+    .organismos-cabecera-controles button {
+        min-height: 40px;
+    }
+
+    @media (max-width: 768px) {
+        .organismos-cabecera-controles {
+            width: 100%;
+            justify-content: flex-start;
+        }
+    }
 </style>
 {% endblock %}
 

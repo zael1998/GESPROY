@@ -562,7 +562,8 @@ def detalle_proyecto(request, id):
             ),
             "validador": nombre_investigador(
                 dedicacion.validador
-            )
+            ),
+            "es_firmante" : dedicacion.es_firmante
         })
 
     # El investigador principal debe aparecer aunque
@@ -581,7 +582,8 @@ def detalle_proyecto(request, id):
             "porcentaje": None,
             "es_firmante": False,
             "responsable": True,
-            "validador": "—"
+            "validador": "—",
+            "es_firmante": True
         })
 
     historial_dedicaciones = (
@@ -2211,7 +2213,7 @@ def gestion_validadores(request):
         accion = request.POST.get("accion")
 
         if accion == "activar":
-            if investigador.usuario.is_staff or investigador.usuario.rol == "ADMIN":
+            if investigador.usuario.is_staff or investigador.tiene_rol("ADMIN"):
                 messages.error(
                     request,
                     "Los administradores no pueden ser validadores de horas.",

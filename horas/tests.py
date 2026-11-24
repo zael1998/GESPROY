@@ -6,29 +6,46 @@ from django.test import TestCase
 from django.urls import reverse
 
 from proyectos.models import Dedicacion, Proyecto
-from usuarios.models import Investigador, Usuario
+from usuarios.models import Investigador, Usuario, Rol
 from horas.models import CierreMensualHoras, HistorialValidacionHoras, RegistroHoras, Tarea
 
 
 class ValidacionHorasTests(TestCase):
     def setUp(self):
+        self.rol_admin = Rol.objects.create_user(
+            code="ADMIN", defaults={"nombre": "Administrador"}
+        )
+
+        self.rol_investigador = Rol.objects.get_or_create(
+            code="INVESTIGADOR", defaults={"nombre": "Investigador"}
+        )
+
         self.admin = Usuario.objects.create_user(
-            username="admin_prueba", password="prueba", rol="ADMIN", is_staff=True
+            username="admin_prueba", password="prueba", is_staff=True
         )
+        self.admin.roles.add(self.rol_admin)
+        
         self.validador_usuario = Usuario.objects.create_user(
-            username="validador_prueba", password="prueba", rol="INVESTIGADOR"
+            username="validador_prueba", password="prueba",
         )
+
+        self.validador.usuario.roles.add(self.rol_investigador)
+        self.validador = self.validador_usuario.investigador
+        self.validador.puede_validar_horas = True
+        self.validador.save()
+
         self.trabajador_usuario = Usuario.objects.create_user(
-            username="trabajador_prueba", password="prueba", rol="INVESTIGADOR"
+            username="trabajador_prueba", password="prueba",
         )
+        self.trabajador_usuario.roles.add(self.rol_investigador)
+        self.trabajador = self.trabajador_usuario.investigador
+
         self.ajeno_usuario = Usuario.objects.create_user(
-            username="ajeno_prueba", password="prueba", rol="INVESTIGADOR"
+            username="ajeno_prueba", password="prueba",
         )
-        self.validador = Investigador.objects.create(
-            usuario=self.validador_usuario, puede_validar_horas=True
-        )
-        self.trabajador = Investigador.objects.create(usuario=self.trabajador_usuario)
-        self.ajeno = Investigador.objects.create(usuario=self.ajeno_usuario)
+        self.ajeno_usuario.roles.add(self.rol_investigador)
+        self.ajeno = self.ajeno_usuario.investigador
+
         self.proyecto = Proyecto.objects.create(
             nombre="Prueba de validación", acronimo="VALIDA", estado="PROCESO",
             fecha_inicio=date(2026, 1, 1), fecha_fin=date(2026, 12, 31),
@@ -139,9 +156,15 @@ class ValidacionHorasTests(TestCase):
 
     def test_validador_sin_asignar_no_puede_validar(self):
         sin_asignar = Usuario.objects.create_user(
-            username="validador_sin_asignar", password="prueba", rol="INVESTIGADOR"
+            username="validador_sin_asignar", password="prueba",
         )
-        Investigador.objects.create(usuario=sin_asignar, puede_validar_horas=True)
+        sin_asignar.roles.add(self.rol_investigador)
+        inv = sin_asignar.investigador
+        inv.puede_validar_horas = True
+        inv.save()
+
+
+
         self.client.force_login(sin_asignar)
         respuesta = self.client.post(reverse("horas:accion_validar"), {
             "accion": "individual", "registro_id": self.registro.pk

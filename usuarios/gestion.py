@@ -5,7 +5,7 @@ Niveles efectivos:
 - administrador funcional: usuario.is_staff, sin is_superuser
 - investigador: no es staff ni superuser
 
-El campo Usuario.rol de Gesproy se sincroniza siempre en las acciones
+El campo Rol de Gesproy se sincroniza siempre en las acciones
 administrativas de este módulo. Jamás se toma el rol enviado por POST
 como autorización para modificar usuarios privilegiados.
 """
@@ -25,11 +25,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from proyectos.models import Dedicacion
-from .models import Investigador, Usuario
+from .models import Usuario, Rol
 
 logger = logging.getLogger(__name__)
-
-ROLES = (("INVESTIGADOR", "Investigador"), ("ADMIN", "Administrador"))
 
 
 def _exigir_administrador(usuario):
@@ -44,7 +42,7 @@ def _puede_gestionar_objetivo(actor, objetivo):
         return False  # Las cuentas técnicas se gestionan desde /admin/ o consola.
     if actor.is_superuser:
         return True
-    return not (objetivo.is_staff or objetivo.rol == "ADMIN")
+    return not (objetivo.is_staff or objetivo.es_admin)
 
 
 def _exigir_gestion_objetivo(actor, objetivo):
@@ -62,13 +60,19 @@ def _estilizar_formulario(formulario):
 
 
 class CrearUsuarioForm(UserCreationForm):
-    rol_cuenta = forms.ChoiceField(choices=ROLES, label="Rol de la cuenta")
+    roles = forms.ModelMultipleChoiceField(
+        queryset=Rol.objects.all(),
+        widget=forms.CheckboxSelectMultiple,
+        label="Roles de la cuenta",
+        required=True,
+    )
 
     class Meta(UserCreationForm.Meta):
         model = Usuario
         fields = ("username", "first_name", "last_name", "email")
         labels = {
             "username": "Nombre de usuario",
+            "dni" : "DNI/NIE",
             "first_name": "Nombre",
             "last_name": "Apellidos",
             "email": "Correo electrónico",
@@ -78,20 +82,34 @@ class CrearUsuarioForm(UserCreationForm):
         super().__init__(*args, **kwargs)
         self.fields["first_name"].required = True
         self.fields["last_name"].required = True
-        self.fields["rol_cuenta"].choices = (
-            ROLES if es_superadmin else ROLES[:1]
+        self.fields["roles"].queryset = (
+            Rol.objects.all()
+            if es_superadmin
+            else Rol.objects.exclude(code="ADMIN")
         )
-        self.fields["rol_cuenta"].initial = "INVESTIGADOR"
+        self.fields["roles"].initial = Rol.objects.filter(code="INVESTIGADOR")
         _estilizar_formulario(self)
+
+    def clean_dni(self):
+        dni = self.cleaned_data.get("dni")
+        if not dni:
+            return None
+        return dni.strip().upper().replace("-","").replace(" ","")
 
 
 class EditarUsuarioForm(forms.ModelForm):
-    rol_cuenta = forms.ChoiceField(choices=ROLES, label="Rol de la cuenta")
+    roles = forms.ModelMultipleChoiceField(
+        queryset=Rol.objects.all(),
+        widget=forms.CheckboxSelectMultiple,
+        label="Roles de la cuenta",
+        required=True,
+    )
 
     class Meta:
         model = Usuario
         fields = ("first_name", "last_name", "email", "is_active")
         labels = {
+            "dni" : "DNI/NIE",
             "first_name": "Nombre",
             "last_name": "Apellidos",
             "email": "Correo electrónico",
@@ -102,13 +120,20 @@ class EditarUsuarioForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["first_name"].required = True
         self.fields["last_name"].required = True
-        self.fields["rol_cuenta"].choices = (
-            ROLES if es_superadmin else ROLES[:1]
+        self.fields["roles"].queryset = (
+            Rol.objects.all()
+            if es_superadmin
+            else Rol.objects.exclude(code="ADMIN")
         )
-        self.fields["rol_cuenta"].initial = (
-            "ADMIN" if self.instance.is_staff else "INVESTIGADOR"
-        )
+        if self.instance and self.instance.pk:
+            self.fields["roles"].initial = self.instance.roles.all()
         _estilizar_formulario(self)
+
+    def clean_dni(self):
+        dni = self.cleaned_data.get("dni")
+        if not dni:
+            return None
+        return dni.strip().upper().replace("-","").replace(" ","")
 
 
 @login_required
@@ -117,7 +142,7 @@ def gestion_usuarios(request):
     _exigir_administrador(request.user)
 
     busqueda = request.GET.get("q", "").strip()[:100]
-    cuentas = Usuario.objects.all().order_by("last_name", "first_name", "username", "pk")
+    cuentas = Usuario.objects.prefetch_related("roles").order_by("last_name", "first_name", "username", "pk")
     if busqueda:
         cuentas = cuentas.filter(
             Q(username__icontains=busqueda)
@@ -149,18 +174,24 @@ def crear_usuario(request):
     if request.method == "POST" and formulario.is_valid():
         with transaction.atomic():
             usuario = formulario.save(commit=False)
-            rol = formulario.cleaned_data["rol_cuenta"]
+            roles_seleccionados = formulario.cleaned_data["roles"]
+            es_admin = roles_seleccionados.filter(code="ADMIN").exists()
+
             # Seguridad: un admin normal nunca crea otros administradores.
-            if rol == "ADMIN" and not request.user.is_superuser:
+            if es_admin and not request.user.is_superuser:
                 raise PermissionDenied("Solo el superadministrador puede nombrar administradores.")
-            usuario.rol = rol
-            usuario.is_staff = rol == "ADMIN"
+
+            usuario.is_staff = es_admin
             usuario.is_superuser = False  # Solo se crea una cuenta técnica por consola.
             usuario.is_active = True
             usuario.save()
-            Investigador.objects.get_or_create(usuario=usuario)
 
-        logger.warning("GESPROY: %s creó la cuenta %s con rol %s", request.user.pk, usuario.pk, rol)
+            # Debe ir después de usuario.save() para que ya tenga pk.
+            # Si "INVESTIGADOR" está en roles_seleccionados, la señal crea su perfil solo.
+            usuario.roles.set(roles_seleccionados)
+
+        codigos = list(roles_seleccionados.values_list("code", flat=True))
+        logger.warning("GESPROY: %s creó la cuenta %s con roles %s", request.user.pk, usuario.pk, codigos)
         messages.success(request, "Cuenta creada correctamente.")
         return redirect("gestion_usuarios")
 
@@ -185,42 +216,51 @@ def editar_usuario(request, usuario_id):
     )
 
     if request.method == "POST" and formulario.is_valid():
-        rol_nuevo = formulario.cleaned_data["rol_cuenta"]
+        roles_seleccionados = formulario.cleaned_data["roles"]
+        codigos_nuevos = set(roles_seleccionados.values_list("code", flat=True))
+        es_admin = "ADMIN" in codigos_nuevos
+        es_investigador = "INVESTIGADOR" in codigos_nuevos
+
         # Volver a validar la autorización antes de guardar.
         _exigir_gestion_objetivo(request.user, objetivo)
-        if rol_nuevo == "ADMIN" and not request.user.is_superuser:
+        if es_admin and not request.user.is_superuser:
             raise PermissionDenied("No puedes conceder el rol de administrador.")
         if objetivo.pk == request.user.pk and not formulario.cleaned_data["is_active"]:
             formulario.add_error("is_active", "No puedes desactivar tu propia cuenta.")
 
-        # No dejar asignaciones a un validador que deja de poder validar.
-        pasa_a_admin = rol_nuevo == "ADMIN"
+        # No dejar asignaciones a un validador que deja de poder validar
+        # (por añadir ADMIN, quitar INVESTIGADOR o desactivar la cuenta).
+        pierde_capacidad_validar = es_admin or not es_investigador
         desactiva = not formulario.cleaned_data["is_active"]
-        if (pasa_a_admin or desactiva) and Dedicacion.objects.filter(
+        if (pierde_capacidad_validar or desactiva) and Dedicacion.objects.filter(
             validador__usuario=objetivo
         ).exists():
             formulario.add_error(
-                "rol_cuenta" if pasa_a_admin else "is_active",
+                "roles" if pierde_capacidad_validar else "is_active",
                 "Esta persona todavía tiene validaciones asignadas. "
                 "Cambia primero el validador de esas dedicaciones.",
             )
 
         if not formulario.errors:
             with transaction.atomic():
+                roles_anteriores = sorted(objetivo.roles.values_list("code", flat=True))
                 objetivo = formulario.save(commit=False)
-                rol_anterior = "ADMIN" if objetivo.is_staff else "INVESTIGADOR"
-                objetivo.rol = rol_nuevo
-                objetivo.is_staff = rol_nuevo == "ADMIN"
+                objetivo.is_staff = es_admin
                 objetivo.is_superuser = False
                 objetivo.save()
-                investigador, _ = Investigador.objects.get_or_create(usuario=objetivo)
-                if rol_nuevo == "ADMIN" and investigador.puede_validar_horas:
-                    investigador.puede_validar_horas = False
-                    investigador.save(update_fields=["puede_validar_horas"])
+
+                # La señal crea Investigador si se añade INVESTIGADOR,
+                # o desactiva puede_validar_horas si se retira.
+                objetivo.roles.set(roles_seleccionados)
+
+                # Si conserva INVESTIGADOR pero añade ADMIN, también deja de poder validar.
+                if es_admin and hasattr(objetivo, "investigador") and objetivo.investigador.puede_validar_horas:
+                    objetivo.investigador.puede_validar_horas = False
+                    objetivo.investigador.save(update_fields=["puede_validar_horas"])
 
             logger.warning(
-                "GESPROY: %s modificó usuario %s, rol %s -> %s, activo=%s",
-                request.user.pk, objetivo.pk, rol_anterior, rol_nuevo, objetivo.is_active,
+                "GESPROY: %s modificó usuario %s, roles %s -> %s, activo=%s",
+                request.user.pk, objetivo.pk, roles_anteriores, sorted(codigos_nuevos), objetivo.is_active,
             )
             messages.success(request, "Usuario actualizado correctamente.")
             return redirect("gestion_usuarios")

@@ -5,7 +5,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from .models import Investigador
+from .models import Investigador, Rol
 
 
 Usuario = get_user_model()
@@ -146,7 +146,6 @@ class CrearInvestigadorForm(forms.ModelForm):
 
     @transaction.atomic
     def save(self, commit=True):
-
         usuario = super().save(commit=False)
 
         # Guardar contraseña cifrada
@@ -157,19 +156,17 @@ class CrearInvestigadorForm(forms.ModelForm):
         # Activar cuenta
         usuario.is_active = True
 
-        # Sincronizar administrador y rol
-        if usuario.is_staff:
-            usuario.rol = "ADMIN"
-        else:
-            usuario.rol = "INVESTIGADOR"
-
         if commit:
-
-            # Guardar usuario
+            # 1. Primero guardamos el usuario para que tenga ID en base de datos
             usuario.save()
 
-            # Crear investigador vinculado al usuario
-            Investigador.objects.create(
+            # 2. Después asignamos los roles (siempre INVESTIGADOR, y ADMIN si marcó is_staff)
+            usuario.roles.add(Rol.objects.get(code="INVESTIGADOR"))
+            if usuario.is_staff:
+                usuario.roles.add(Rol.objects.get(code="ADMIN"))
+
+            # 3. Usamos get_or_create porque la señal ya lo creó al añadir INVESTIGADOR
+            Investigador.objects.get_or_create(
                 usuario=usuario
             )
 

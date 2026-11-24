@@ -56,7 +56,7 @@ def _es_validador(usuario):
 
         return False
 
-    if getattr(usuario, "rol", None) == "ADMIN":
+    if usuario.tiene_rol("ADMIN"):
 
         return False
 

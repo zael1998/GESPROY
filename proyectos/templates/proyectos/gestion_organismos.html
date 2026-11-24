@@ -1,3 +1,4 @@
+
 {% extends 'base.html' %}
 {% load static %}
 
@@ -6,58 +7,215 @@ Administración de organismos - Gesproy
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet"
-      href="{% static 'css/tipos_proyecto.css' %}">
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/formularios.css' %}">
+<link rel="stylesheet" href="{% static 'css/listado_proyectos.css' %}">
+<link rel="stylesheet" href="{% static 'css/tipos_proyecto.css' %}">
+
+<style>
+    #panel-filtros-organismos[hidden] {
+        display: none !important;
+    }
+
+    /* CONTROLES DE ORDENACIÓN Y PAGINACIÓN */
+    .proceso-contenedor .listado-controles-tabla {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+        padding: 12px 15px;
+        border-radius: 8px;
+        box-sizing: border-box;
+    }
+
+    .proceso-contenedor .listado-selector-pagina {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+    }
+
+    .proceso-contenedor .listado-selector-pagina select {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+        color: #334155;
+    }
+</style>
 {% endblock %}
+
 
 {% block content %}
 
-<div class="tipos-contenedor">
+<div class="proceso-contenedor">
 
     <!-- CABECERA -->
-    <div class="tipos-cabecera">
+    <div class="proceso-cabecera">
 
         <div>
             <h1>
                 <i class="bi bi-buildings"></i>
                 Administración de organismos
             </h1>
-
-            <p>
-                Consulta y administra los organismos
-                registrados en Gesproy.
-            </p>
+            <p>Consulta y administra los organismos registrados en Gesproy.</p>
         </div>
 
-        <button type="button"
-                class="tipos-boton-anadir"
-                id="abrir-modal-organismo">
+        <div class="organismos-cabecera-controles">
 
-            <i class="bi bi-plus-circle"></i>
-            Añadir organismo
+            <div class="tipos-contador">
+                <i class="bi bi-buildings"></i>
+                Total de organismos: {{ total_resultados }}
+            </div>
 
-        </button>
+            <button type="button"
+                    id="toggle-filtros-organismos"
+                    class="listado-boton-filtros"
+                    aria-expanded="false"
+                    aria-controls="panel-filtros-organismos">
+                <i class="bi bi-funnel"></i>
+                Filtros
+                <i class="bi bi-chevron-down listado-filtros-flecha"></i>
+            </button>
+
+            <button type="button"
+                    class="tipos-boton-anadir"
+                    id="abrir-modal-organismo">
+                <i class="bi bi-plus-circle"></i>
+                Añadir organismo
+            </button>
+
+        </div>
 
     </div>
 
-    <!-- CONTADOR -->
-    <div class="tipos-contador">
 
-        <i class="bi bi-buildings"></i>
+    <!-- PANEL DE FILTROS -->
+    <section id="panel-filtros-organismos"
+             class="listado-panel-filtros"
+             hidden>
 
-        Total de organismos: {{ organismos|length }}
+        <form method="get" class="listado-formulario">
+
+            <input type="hidden" name="orden" value="{{ orden }}">
+            <input type="hidden" name="por_pagina" value="{{ por_pagina }}">
+
+            <!-- NOMBRE DEL ORGANISMO -->
+            <div class="listado-campo listado-campo-busqueda">
+
+                <label for="filtro-organismo">
+                    Organismo
+                </label>
+
+                <div class="listado-input-icono">
+
+                    <i class="bi bi-building"></i>
+
+                    <input type="text"
+                           id="filtro-organismo"
+                           name="organismo"
+                           value="{{ request.GET.organismo }}"
+                           placeholder="Nombre del organismo">
+
+                </div>
+
+            </div>
+
+            <!-- ACCIONES -->
+            <div class="listado-acciones-filtro">
+
+                <button type="submit" class="listado-boton-buscar">
+                    <i class="bi bi-search"></i>
+                    Aplicar
+                </button>
+
+                <a href="{% url 'gestion_organismos' %}"
+                   class="listado-boton-limpiar">
+                    Limpiar
+                </a>
+
+            </div>
+
+        </form>
+
+    </section>
+
+
+    <!-- CONTROLES DE TABLA -->
+    <div class="listado-controles-tabla">
+
+        <!-- ORDEN ALFABÉTICO -->
+        <form method="get" class="listado-selector-pagina">
+
+            <input type="hidden"
+                   name="organismo"
+                   value="{{ request.GET.organismo }}">
+
+            <input type="hidden"
+                   name="por_pagina"
+                   value="{{ por_pagina }}">
+
+            <label for="orden-organismos">
+                Ordenar por:
+            </label>
+
+            <select name="orden"
+                    id="orden-organismos"
+                    onchange="this.form.submit()">
+
+                <option value="asc"
+                    {% if orden == "asc" %}selected{% endif %}>
+                    Nombre A → Z
+                </option>
+
+                <option value="desc"
+                    {% if orden == "desc" %}selected{% endif %}>
+                    Nombre Z → A
+                </option>
+
+            </select>
+
+        </form>
+
+
+        <!-- RESULTADOS POR PÁGINA -->
+        <form method="get" class="listado-selector-pagina">
+
+            <input type="hidden"
+                   name="organismo"
+                   value="{{ request.GET.organismo }}">
+
+            <input type="hidden"
+                   name="orden"
+                   value="{{ orden }}">
+
+            <label for="por-pagina-organismos">
+                Mostrar:
+            </label>
+
+            <select name="por_pagina"
+                    id="por-pagina-organismos"
+                    onchange="this.form.submit()">
+
+                {% for cantidad in por_pagina_opciones %}
+
+                    <option value="{{ cantidad }}"
+                        {% if por_pagina == cantidad %}selected{% endif %}>
+                        {{ cantidad }}
+                    </option>
+
+                {% endfor %}
+
+            </select>
+
+        </form>
 
     </div>
+
 
     <!-- TABLA DE ORGANISMOS -->
-    <div class="tipos-tabla-contenedor">
+    <div class="proceso-tabla-contenedor">
 
-        <table class="tipos-tabla">
+        <table class="proceso-tabla">
 
             <thead>
                 <tr>
                     <th>Organismo</th>
-                    <th class="tipos-acciones">Acciones</th>
+                    <th>Acciones</th>
                 </tr>
             </thead>
 
@@ -68,21 +226,24 @@ Administración de organismos - Gesproy
                 <tr>
 
                     <td>
-                        <i class="bi bi-building tipos-icono"></i>
-
-                        {{ organismo.nombre }}
+                        <strong>
+                            <i class="bi bi-building tipos-icono"></i>
+                            {{ organismo.nombre }}
+                        </strong>
                     </td>
 
-                    <td class="tipos-acciones">
+                    <!-- ELIMINAR ORGANISMO -->
+                    <td class="proceso-opciones">
 
                         <form method="post"
                               action="{% url 'eliminar_organismo' organismo.id %}"
+                              style="display: inline;"
                               onsubmit="return confirm('¿Seguro que deseas eliminar este organismo?');">
 
                             {% csrf_token %}
 
                             <button type="submit"
-                                    class="tipos-boton-eliminar"
+                                    class="boton-icono borrar"
                                     title="Eliminar organismo"
                                     aria-label="Eliminar {{ organismo.nombre }}">
 
@@ -99,7 +260,7 @@ Administración de organismos - Gesproy
                 {% empty %}
 
                 <tr>
-                    <td colspan="2" class="tipos-vacio">
+                    <td colspan="2" class="proceso-vacio">
                         No hay organismos registrados.
                     </td>
                 </tr>
@@ -111,6 +272,40 @@ Administración de organismos - Gesproy
         </table>
 
     </div>
+
+
+    <!-- PAGINACIÓN -->
+    <div class="listado-paginacion">
+
+        <span>
+            Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+            · {{ total_resultados }} resultados
+        </span>
+
+        <div>
+
+            {% if pagina.has_previous %}
+
+                <a href="?pagina={{ pagina.previous_page_number }}&amp;organismo={{ request.GET.organismo|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}">
+                    <i class="bi bi-chevron-left"></i>
+                    Anterior
+                </a>
+
+            {% endif %}
+
+            {% if pagina.has_next %}
+
+                <a href="?pagina={{ pagina.next_page_number }}&amp;organismo={{ request.GET.organismo|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}">
+                    Siguiente
+                    <i class="bi bi-chevron-right"></i>
+                </a>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
 
     <!-- VOLVER A ADMINISTRACIÓN -->
     <div class="tipos-pie">
@@ -199,34 +394,54 @@ Administración de organismos - Gesproy
 </dialog>
 
 
-<!-- JAVASCRIPT DEL MODAL -->
-
+<!-- JAVASCRIPT -->
 <script>
+document.addEventListener("DOMContentLoaded", function () {
 
-    const modalOrganismo = document.getElementById(
-        "modal-organismo"
-    );
+    // DESPLEGABLE DE FILTROS
+    const botonFiltros = document.getElementById("toggle-filtros-organismos");
+    const panelFiltros = document.getElementById("panel-filtros-organismos");
 
-    const botonAbrir = document.getElementById(
-        "abrir-modal-organismo"
-    );
+    if (botonFiltros && panelFiltros) {
 
-    const botonCerrar = document.getElementById(
-        "cerrar-modal-organismo"
-    );
+        panelFiltros.hidden = true;
+        botonFiltros.setAttribute("aria-expanded", "false");
 
-    botonAbrir.addEventListener("click", function() {
-        modalOrganismo.showModal();
-    });
+        botonFiltros.addEventListener("click", function () {
 
-    botonCerrar.addEventListener("click", function() {
-        modalOrganismo.close();
-    });
+            panelFiltros.hidden = !panelFiltros.hidden;
 
-    {% if formulario.errors %}
-        modalOrganismo.showModal();
-    {% endif %}
+            botonFiltros.setAttribute(
+                "aria-expanded",
+                String(!panelFiltros.hidden)
+            );
 
+        });
+    }
+
+
+    // MODAL DE AÑADIR ORGANISMO
+    const modalOrganismo = document.getElementById("modal-organismo");
+    const botonAbrir = document.getElementById("abrir-modal-organismo");
+    const botonCerrar = document.getElementById("cerrar-modal-organismo");
+
+    if (modalOrganismo && botonAbrir && botonCerrar) {
+
+        botonAbrir.addEventListener("click", function () {
+            modalOrganismo.showModal();
+        });
+
+        botonCerrar.addEventListener("click", function () {
+            modalOrganismo.close();
+        });
+
+        {% if formulario.errors %}
+            modalOrganismo.showModal();
+        {% endif %}
+
+    }
+
+});
 </script>
 
 {% endblock %}

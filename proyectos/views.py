@@ -3827,28 +3827,19 @@ def listado_proyectos(request):
 
     # VISIBILIDAD SEGÚN EL USUARIO
     if not request.user.is_staff:
-
         investigador = Investigador.objects.filter(
             usuario=request.user
         ).first()
 
-        visibles = Q(
-            estado__in=["PROCESO", "FINALIZADO"]
-        )
+        visibles = Q(estado__in=["PROCESO", "FINALIZADO"])
 
         if investigador is not None:
-
             asociados = Dedicacion.objects.filter(
                 investigador=investigador
             ).values("proyecto_id")
 
-            visibles |= Q(
-                investigador_principal=investigador
-            )
-
-            visibles |= Q(
-                pk__in=asociados
-            )
+            visibles |= Q(investigador_principal=investigador)
+            visibles |= Q(pk__in=asociados)
 
         proyectos = proyectos.filter(visibles)
 
@@ -3864,13 +3855,8 @@ def listado_proyectos(request):
         )
 
     # FILTRAR POR ESTADO
-    estados = list(
-        Proyecto._meta.get_field("estado").choices
-    )
-
-    estados_validos = {
-        valor for valor, etiqueta in estados
-    }
+    estados = list(Proyecto._meta.get_field("estado").choices)
+    estados_validos = {valor for valor, etiqueta in estados}
 
     estado_actual = request.GET.get("estado", "")
 
@@ -3878,30 +3864,180 @@ def listado_proyectos(request):
         estado_actual = ""
 
     if estado_actual:
-        proyectos = proyectos.filter(
-            estado=estado_actual
-        )
+        proyectos = proyectos.filter(estado=estado_actual)
 
-    
-    # ORDEN ALFABÉTICO
+    # OPCIONES DE ORGANISMO
+    organismos = (
+        proyectos
+        .exclude(organismo__isnull=True)
+        .values_list("organismo_id", "organismo__nombre")
+        .distinct()
+        .order_by("organismo__nombre")
+    )
+
+    # FILTRO POR ORGANISMO
+    organismo_actual = request.GET.get("organismo", "").strip()
+
+    if organismo_actual == "sin_organismo":
+        proyectos = proyectos.filter(organismo__isnull=True)
+    elif organismo_actual:
+        if organismo_actual.isdigit():
+            proyectos = proyectos.filter(
+                organismo_id=int(organismo_actual)
+            )
+        else:
+            organismo_actual = ""
+
+    # OPCIONES DE TIPO DE PROYECTO
+    tipos_proyecto = (
+        proyectos
+        .exclude(tipo_proyecto__isnull=True)
+        .values_list("tipo_proyecto_id", "tipo_proyecto__nombre")
+        .distinct()
+        .order_by("tipo_proyecto__nombre")
+    )
+
+    # FILTRO POR TIPO DE PROYECTO
+    tipo_actual = request.GET.get("tipo", "").strip()
+
+    if tipo_actual == "sin_tipo":
+        proyectos = proyectos.filter(tipo_proyecto__isnull=True)
+    elif tipo_actual:
+        if tipo_actual.isdigit():
+            proyectos = proyectos.filter(
+                tipo_proyecto_id=int(tipo_actual)
+            )
+        else:
+            tipo_actual = ""
+
+
+    # ORDENACIÓN
     orden = request.GET.get("orden", "asc")
 
-    if orden not in ("asc", "desc"):
+    ordenes_validos = [
+        "asc",
+        "desc",
+        "tiempo_mayor",
+        "tiempo_menor",
+        "trabajo_mayor",
+        "trabajo_menor",
+    ]
+
+    if orden not in ordenes_validos:
         orden = "asc"
 
-    if orden == "desc":
+    if orden == "asc":
         proyectos = proyectos.order_by(
-            Lower("acronimo").desc(),
-            "pk"
+            Lower("acronimo").asc(), "pk"
         )
-    else:
+    elif orden == "desc":
         proyectos = proyectos.order_by(
-            Lower("acronimo").asc(),
-            "pk"
+            Lower("acronimo").desc(), "pk"
         )
 
+    # MATERIALIZAR LOS PROYECTOS FILTRADOS
+    proyectos_lista = list(proyectos)
 
-    # PAGINACIÓN: opciones permitidas
+    # IDENTIFICADORES DE LOS PROYECTOS
+    ids_proyectos = [p.pk for p in proyectos_lista]
+
+    # AGRUPAR HORAS PREVISTAS POR PROYECTO
+    horas_previstas_por_proyecto = {
+        item["proyecto_id"]: item["total"] or 0
+        for item in Tarea.objects.filter(
+            proyecto_id__in=ids_proyectos
+        ).values("proyecto_id").annotate(
+            total=Sum("horas_estimadas")
+        )
+    }
+
+    # AGRUPAR HORAS REALIZADAS POR PROYECTO
+    horas_realizadas_por_proyecto = {
+        item["tarea__proyecto_id"]: item["total"] or 0
+        for item in RegistroHoras.objects.filter(
+            tarea__proyecto_id__in=ids_proyectos
+        ).values("tarea__proyecto_id").annotate(
+            total=Sum("horas")
+        )
+    }
+
+    hoy = timezone.localdate()
+
+    # CALCULAR LOS DOS INDICADORES
+    for proyecto in proyectos_lista:
+
+        proyecto.porcentaje_tiempo = None
+        proyecto.porcentaje_trabajo = None
+
+        if proyecto.estado != "PROCESO":
+            continue
+
+        # PORCENTAJE DE TIEMPO
+        porcentaje_tiempo = 0
+
+        if proyecto.fecha_inicio and proyecto.fecha_fin:
+            inicio = proyecto.fecha_inicio
+            fin = proyecto.fecha_fin
+
+            dias_totales = (fin - inicio).days
+            dias_transcurridos = (hoy - inicio).days
+
+            if dias_totales > 0:
+                porcentaje_tiempo = (
+                    dias_transcurridos / dias_totales
+                ) * 100
+            elif hoy >= fin:
+                porcentaje_tiempo = 100
+
+        proyecto.porcentaje_tiempo = max(
+            0,
+            min(100, round(porcentaje_tiempo))
+        )
+
+        # PORCENTAJE DE TRABAJO
+        horas_previstas = horas_previstas_por_proyecto.get(
+            proyecto.pk, 0
+        )
+
+        horas_realizadas = horas_realizadas_por_proyecto.get(
+            proyecto.pk, 0
+        )
+
+        if horas_previstas > 0:
+            porcentaje_trabajo = (
+                horas_realizadas / horas_previstas
+            ) * 100
+
+            proyecto.porcentaje_trabajo = max(
+                0,
+                min(100, round(porcentaje_trabajo))
+            )
+
+    # ORDENAR POR SEGUIMIENTO TEMPORAL
+    if orden in ("tiempo_mayor", "tiempo_menor"):
+
+        proyectos_lista.sort(
+            key=lambda p: (
+                p.porcentaje_tiempo is None,
+                -(p.porcentaje_tiempo or 0)
+                if orden == "tiempo_mayor"
+                else (p.porcentaje_tiempo or 0),
+            )
+        )
+
+    # ORDENAR POR SEGUIMIENTO DE TRABAJO
+    elif orden in ("trabajo_mayor", "trabajo_menor"):
+
+        proyectos_lista.sort(
+            key=lambda p: (
+                p.porcentaje_trabajo is None,
+                -(p.porcentaje_trabajo or 0)
+                if orden == "trabajo_mayor"
+                else (p.porcentaje_trabajo or 0),
+            )
+        )
+
+    # PAGINACIÓN
     por_pagina_opciones = [10, 20, 50, 100]
 
     try:
@@ -3912,15 +4048,16 @@ def listado_proyectos(request):
     if por_pagina not in por_pagina_opciones:
         por_pagina = 20
 
-    paginador = Paginator(proyectos, por_pagina)
+    paginador = Paginator(proyectos_lista, por_pagina)
 
     pagina = paginador.get_page(
         request.GET.get("pagina")
     )
 
+
     hoy = timezone.localdate()
 
-    # CALCULAR TIEMPO Y HORAS SOLO PARA LOS PROYECTOS DE ESTA PÁGINA
+    # CALCULAR TIEMPO Y HORAS PARA LOS PROYECTOS DE ESTA PÁGINA
     for proyecto in pagina.object_list:
 
         proyecto.porcentaje_tiempo = None
@@ -3933,7 +4070,6 @@ def listado_proyectos(request):
         porcentaje_tiempo = 0
 
         if proyecto.fecha_inicio and proyecto.fecha_fin:
-
             inicio = proyecto.fecha_inicio
             fin = proyecto.fecha_fin
 
@@ -3944,7 +4080,6 @@ def listado_proyectos(request):
                 porcentaje_tiempo = (
                     dias_transcurridos / dias_totales
                 ) * 100
-
             elif hoy >= fin:
                 porcentaje_tiempo = 100
 
@@ -3971,7 +4106,6 @@ def listado_proyectos(request):
         )
 
         if horas_previstas > 0:
-
             porcentaje_trabajo = (
                 horas_realizadas / horas_previstas
             ) * 100
@@ -3991,6 +4125,10 @@ def listado_proyectos(request):
             "busqueda": busqueda,
             "estado_actual": estado_actual,
             "estados": estados,
+            "organismos": organismos,
+            "organismo_actual": organismo_actual,
+            "tipos_proyecto": tipos_proyecto,
+            "tipo_actual": tipo_actual,
             "por_pagina": por_pagina,
             "por_pagina_opciones": por_pagina_opciones,
             "orden": orden,

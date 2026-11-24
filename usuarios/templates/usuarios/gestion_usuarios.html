@@ -36,11 +36,20 @@
                             <span><strong>{{ cuenta.get_full_name|default:cuenta.username }}</strong><small>@{{ cuenta.username }}{% if cuenta.email %} · {{ cuenta.email }}{% endif %}</small></span>
                         </div>
                     </td>
-                    <td>
-                        {% if cuenta.is_superuser %}<span class="gu-insignia gu-super"><i class="bi bi-shield-lock"></i> Superadmin</span>
-                        {% elif cuenta.is_staff %}<span class="gu-insignia gu-admin"><i class="bi bi-shield-check"></i> Admin</span>
-                        {% else %}<span class="gu-insignia gu-normal">Investigador</span>{% endif %}
-                    </td>
+                        <td>
+                            {% if cuenta.is_superuser %}
+                                <span class="gu-insignia gu-super"><i class="bi bi-shield-lock"></i> Superadmin</span>
+                            {% endif %}
+                            {% if cuenta.es_admin %}
+                                <span class="gu-insignia gu-admin"><i class="bi bi-shield-check"></i> Admin</span>
+                            {% endif %}
+                            {% if cuenta.es_administrativo %}
+                                <span class="gu-insignia gu-administrativo">Administrativo</span>
+                            {% endif %}
+                            {% if cuenta.es_investigador %}
+                                <span class="gu-insignia gu-normal">Investigador</span>
+                            {% endif %}
+                        </td>
                     <td>{% if cuenta.is_active %}<span class="gu-estado gu-activo">Activa</span>{% else %}<span class="gu-estado gu-inactivo">Inactiva</span>{% endif %}</td>
                     <td>
                         {% if cuenta.puede_administrarse %}

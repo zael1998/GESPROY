@@ -19,9 +19,10 @@
             <div class="gu-dos-columnas">
                 <div class="gu-campo"><label for="{{ formulario.first_name.id_for_label }}">Nombre</label>{{ formulario.first_name }}{{ formulario.first_name.errors }}</div>
                 <div class="gu-campo"><label for="{{ formulario.last_name.id_for_label }}">Apellidos</label>{{ formulario.last_name }}{{ formulario.last_name.errors }}</div>
+                <div class="gu-campo"><label for="{{ formulario.dni.id_for_label }}">DNI/NIE</label>{{ formulario.dni }}{{ formulario.dni.errors }}</div>
             </div>
             <div class="gu-campo"><label for="{{ formulario.email.id_for_label }}">Correo electrónico</label>{{ formulario.email }}{{ formulario.email.errors }}</div>
-            <div class="gu-campo"><label for="{{ formulario.rol_cuenta.id_for_label }}">Rol de la cuenta</label>{{ formulario.rol_cuenta }}{{ formulario.rol_cuenta.errors }}
+            <div class="gu-campo"><label for="{{ formulario.roles.id_for_label }}">Rol de la cuenta</label>{{ formulario.roles }}{{ formulario.roles.errors }}
                 {% if not request.user.is_superuser %}<small>Solo los superadministradores pueden nombrar o retirar administradores.</small>{% endif %}
             </div>
             {% if es_creacion %}

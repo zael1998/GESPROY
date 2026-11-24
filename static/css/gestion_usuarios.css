@@ -43,6 +43,7 @@
 .gu-insignia, .gu-estado { display: inline-flex; gap: 5px; align-items: center; padding: 5px 10px; border-radius: 50px; font-size: 11px; font-weight: 750; white-space: nowrap; }
 .gu-super { color: #7255a4; background: #f3eeff; }
 .gu-admin { color: #1e6898; background: #e9f3fd; }
+.gu-administrativo { color: #14764c; background: #e9f3fd; }
 .gu-normal { color: #556f81; background: #f1f5f8; }
 .gu-activo { color: #14764c; background: #e9f7ee; }
 .gu-inactivo { color: #9e514f; background: #fbefed; }

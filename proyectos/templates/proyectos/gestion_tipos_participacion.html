@@ -1,3 +1,4 @@
+
 {% extends 'base.html' %}
 {% load static %}
 
@@ -6,16 +7,75 @@ Administración de tipos de participación - Gesproy
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet"
-      href="{% static 'css/tipos_proyecto.css' %}">
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/formularios.css' %}">
+<link rel="stylesheet" href="{% static 'css/listado_proyectos.css' %}">
+<link rel="stylesheet" href="{% static 'css/tipos_proyecto.css' %}">
+
+<style>
+    #panel-filtros-participacion[hidden] {
+        display: none !important;
+    }
+
+    /* CABECERA Y CONTROLES */
+    .participacion-cabecera-controles {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .participacion-cabecera-controles .tipos-contador {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0;
+        white-space: nowrap;
+        min-height: 40px;
+        box-sizing: border-box;
+    }
+
+    .participacion-cabecera-controles button {
+        min-height: 40px;
+    }
+
+    /* CONTROLES DE TABLA */
+    .proceso-contenedor .listado-controles-tabla {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+        padding: 12px 15px;
+        border-radius: 8px;
+        box-sizing: border-box;
+    }
+
+    .proceso-contenedor .listado-selector-pagina {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+    }
+
+    .proceso-contenedor .listado-selector-pagina select {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+        color: #334155;
+    }
+
+    @media (max-width: 768px) {
+        .participacion-cabecera-controles {
+            width: 100%;
+            justify-content: flex-start;
+        }
+    }
+</style>
 {% endblock %}
+
 
 {% block content %}
 
-<div class="tipos-contenedor">
+<div class="proceso-contenedor">
 
     <!-- CABECERA -->
-    <div class="tipos-cabecera">
+    <div class="proceso-cabecera">
 
         <div>
             <h1>
@@ -29,35 +89,172 @@ Administración de tipos de participación - Gesproy
             </p>
         </div>
 
-        <button type="button"
-                class="tipos-boton-anadir"
-                id="abrir-modal-participacion">
+        <div class="participacion-cabecera-controles">
 
-            <i class="bi bi-plus-circle"></i>
-            Añadir tipo
+            <!-- CONTADOR -->
+            <div class="tipos-contador">
+                <i class="bi bi-diagram-3"></i>
+                Total de tipos de participación: {{ total_resultados }}
+            </div>
 
-        </button>
+            <!-- BOTÓN FILTROS -->
+            <button type="button"
+                    id="toggle-filtros-participacion"
+                    class="listado-boton-filtros"
+                    aria-expanded="false"
+                    aria-controls="panel-filtros-participacion">
+
+                <i class="bi bi-funnel"></i>
+                Filtros
+                <i class="bi bi-chevron-down listado-filtros-flecha"></i>
+
+            </button>
+
+            <!-- AÑADIR TIPO -->
+            <button type="button"
+                    class="tipos-boton-anadir"
+                    id="abrir-modal-participacion">
+
+                <i class="bi bi-plus-circle"></i>
+                Añadir tipo
+
+            </button>
+
+        </div>
 
     </div>
 
-    <!-- CONTADOR -->
-    <div class="tipos-contador">
 
-        <i class="bi bi-diagram-3"></i>
+    <!-- PANEL DE FILTROS -->
+    <section id="panel-filtros-participacion"
+             class="listado-panel-filtros"
+             hidden>
 
-        Total de tipos de participación: {{ tipos|length }}
+        <form method="get" class="listado-formulario">
+
+            <input type="hidden" name="orden" value="{{ orden }}">
+            <input type="hidden" name="por_pagina" value="{{ por_pagina }}">
+
+            <div class="listado-campo listado-campo-busqueda">
+
+                <label for="filtro-participacion">
+                    Tipo de participación
+                </label>
+
+                <div class="listado-input-icono">
+
+                    <i class="bi bi-diagram-3"></i>
+
+                    <input type="text"
+                           id="filtro-participacion"
+                           name="tipo"
+                           value="{{ request.GET.tipo }}"
+                           placeholder="Nombre del tipo de participación">
+
+                </div>
+
+            </div>
+
+            <div class="listado-acciones-filtro">
+
+                <button type="submit" class="listado-boton-buscar">
+                    <i class="bi bi-search"></i>
+                    Aplicar
+                </button>
+
+                <a href="{% url 'gestion_tipos_participacion' %}"
+                   class="listado-boton-limpiar">
+                    Limpiar
+                </a>
+
+            </div>
+
+        </form>
+
+    </section>
+
+
+    <!-- CONTROLES DE TABLA -->
+    <div class="listado-controles-tabla">
+
+        <!-- ORDEN ALFABÉTICO -->
+        <form method="get" class="listado-selector-pagina">
+
+            <input type="hidden"
+                   name="tipo"
+                   value="{{ request.GET.tipo }}">
+
+            <input type="hidden"
+                   name="por_pagina"
+                   value="{{ por_pagina }}">
+
+            <label for="orden-participacion">
+                Ordenar por:
+            </label>
+
+            <select name="orden"
+                    id="orden-participacion"
+                    onchange="this.form.submit()">
+
+                <option value="asc"
+                    {% if orden == "asc" %}selected{% endif %}>
+                    Nombre A → Z
+                </option>
+
+                <option value="desc"
+                    {% if orden == "desc" %}selected{% endif %}>
+                    Nombre Z → A
+                </option>
+
+            </select>
+
+        </form>
+
+
+        <!-- RESULTADOS POR PÁGINA -->
+        <form method="get" class="listado-selector-pagina">
+
+            <input type="hidden"
+                   name="tipo"
+                   value="{{ request.GET.tipo }}">
+
+            <input type="hidden"
+                   name="orden"
+                   value="{{ orden }}">
+
+            <label for="por-pagina-participacion">
+                Mostrar:
+            </label>
+
+            <select name="por_pagina"
+                    id="por-pagina-participacion"
+                    onchange="this.form.submit()">
+
+                {% for cantidad in por_pagina_opciones %}
+
+                    <option value="{{ cantidad }}"
+                        {% if por_pagina == cantidad %}selected{% endif %}>
+                        {{ cantidad }}
+                    </option>
+
+                {% endfor %}
+
+            </select>
+
+        </form>
 
     </div>
 
-    <!-- LISTADO -->
-    <div class="tipos-tabla-contenedor">
 
-        <table class="tipos-tabla">
+    <!-- TABLA -->
+    <div class="proceso-tabla-contenedor">
+
+        <table class="proceso-tabla">
 
             <thead>
                 <tr>
                     <th>Tipo de participación</th>
-                    <th class="tipos-acciones">Acciones</th>
+                    <th>Acciones</th>
                 </tr>
             </thead>
 
@@ -68,24 +265,24 @@ Administración de tipos de participación - Gesproy
                 <tr>
 
                     <td>
-
-                        <i class="bi bi-diagram-3 tipos-icono"></i>
-
-                        {{ tipo.nombre }}
-
+                        <strong>
+                            <i class="bi bi-diagram-3 tipos-icono"></i>
+                            {{ tipo.nombre }}
+                        </strong>
                     </td>
 
-                    <!-- ELIMINAR TIPO DE PARTICIPACIÓN -->
-                    <td class="tipos-acciones">
+                    <!-- ELIMINAR -->
+                    <td class="proceso-opciones">
 
                         <form method="post"
                               action="{% url 'eliminar_tipo_participacion' tipo.id %}"
+                              style="display: inline;"
                               onsubmit="return confirm('¿Seguro que deseas eliminar este tipo de participación?');">
 
                             {% csrf_token %}
 
                             <button type="submit"
-                                    class="tipos-boton-eliminar"
+                                    class="boton-icono borrar"
                                     title="Eliminar tipo de participación"
                                     aria-label="Eliminar {{ tipo.nombre }}">
 
@@ -102,7 +299,7 @@ Administración de tipos de participación - Gesproy
                 {% empty %}
 
                 <tr>
-                    <td colspan="2" class="tipos-vacio">
+                    <td colspan="2" class="proceso-vacio">
                         No hay tipos de participación registrados.
                     </td>
                 </tr>
@@ -115,7 +312,41 @@ Administración de tipos de participación - Gesproy
 
     </div>
 
-    <!-- REGRESAR -->
+
+    <!-- PAGINACIÓN -->
+    <div class="listado-paginacion">
+
+        <span>
+            Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+            · {{ total_resultados }} resultados
+        </span>
+
+        <div>
+
+            {% if pagina.has_previous %}
+
+                <a href="?pagina={{ pagina.previous_page_number }}&amp;tipo={{ request.GET.tipo|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}">
+                    <i class="bi bi-chevron-left"></i>
+                    Anterior
+                </a>
+
+            {% endif %}
+
+            {% if pagina.has_next %}
+
+                <a href="?pagina={{ pagina.next_page_number }}&amp;tipo={{ request.GET.tipo|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}">
+                    Siguiente
+                    <i class="bi bi-chevron-right"></i>
+                </a>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    <!-- VOLVER A ADMINISTRACIÓN -->
     <div class="tipos-pie">
 
         <a href="{% url 'panel_administracion' %}"
@@ -202,10 +433,38 @@ Administración de tipos de participación - Gesproy
 </dialog>
 
 
-<!-- JAVASCRIPT DEL MODAL -->
-
+<!-- JAVASCRIPT -->
 <script>
+document.addEventListener("DOMContentLoaded", function () {
 
+    // DESPLEGABLE DE FILTROS
+    const botonFiltros = document.getElementById(
+        "toggle-filtros-participacion"
+    );
+
+    const panelFiltros = document.getElementById(
+        "panel-filtros-participacion"
+    );
+
+    if (botonFiltros && panelFiltros) {
+
+        panelFiltros.hidden = true;
+        botonFiltros.setAttribute("aria-expanded", "false");
+
+        botonFiltros.addEventListener("click", function () {
+
+            panelFiltros.hidden = !panelFiltros.hidden;
+
+            botonFiltros.setAttribute(
+                "aria-expanded",
+                String(!panelFiltros.hidden)
+            );
+
+        });
+    }
+
+
+    // MODAL DE AÑADIR TIPO
     const modalParticipacion = document.getElementById(
         "modal-participacion"
     );
@@ -218,18 +477,23 @@ Administración de tipos de participación - Gesproy
         "cerrar-modal-participacion"
     );
 
-    botonAbrir.addEventListener("click", function() {
-        modalParticipacion.showModal();
-    });
+    if (modalParticipacion && botonAbrir && botonCerrar) {
 
-    botonCerrar.addEventListener("click", function() {
-        modalParticipacion.close();
-    });
+        botonAbrir.addEventListener("click", function () {
+            modalParticipacion.showModal();
+        });
 
-    {% if formulario.errors %}
-        modalParticipacion.showModal();
-    {% endif %}
+        botonCerrar.addEventListener("click", function () {
+            modalParticipacion.close();
+        });
 
+        {% if formulario.errors %}
+            modalParticipacion.showModal();
+        {% endif %}
+
+    }
+
+});
 </script>
 
 {% endblock %}

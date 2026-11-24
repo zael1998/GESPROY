@@ -3121,34 +3121,72 @@ def gestion_organismos(request):
 # ADMINISTRACIÓN DE TIPOS DE PARTICIPACIÓN
 # ==========================================
 
+
 @staff_member_required
 def gestion_tipos_participacion(request):
 
-    tipos = TipoParticipacion.objects.all().order_by("nombre")
+    # CONSULTA INICIAL
+    tipos = TipoParticipacion.objects.all()
 
+    # ALTA DE UN NUEVO TIPO DE PARTICIPACIÓN
     if request.method == "POST":
 
         formulario = CrearTipoParticipacionForm(request.POST)
 
         if formulario.is_valid():
-
             formulario.save()
-
             return redirect("gestion_tipos_participacion")
 
     else:
-
         formulario = CrearTipoParticipacionForm()
+
+    # FILTRO POR NOMBRE
+    nombre = request.GET.get("tipo", "").strip()
+
+    if nombre:
+        tipos = tipos.filter(nombre__icontains=nombre)
+
+    # ORDEN ALFABÉTICO
+    orden = request.GET.get("orden", "asc")
+
+    if orden == "desc":
+        tipos = tipos.order_by("-nombre")
+    else:
+        orden = "asc"
+        tipos = tipos.order_by("nombre")
+
+    # TOTAL DE RESULTADOS
+    total_resultados = tipos.count()
+
+    # RESULTADOS POR PÁGINA
+    por_pagina_opciones = [10, 20, 50]
+
+    try:
+        por_pagina = int(request.GET.get("por_pagina", 10))
+    except (TypeError, ValueError):
+        por_pagina = 10
+
+    if por_pagina not in por_pagina_opciones:
+        por_pagina = 10
+
+    # PAGINACIÓN
+    paginador = Paginator(tipos, por_pagina)
+    pagina = paginador.get_page(request.GET.get("pagina"))
 
     return render(
         request,
         "proyectos/gestion_tipos_participacion.html",
         {
-            "tipos": tipos,
+            "tipos": pagina.object_list,
             "formulario": formulario,
+            "pagina": pagina,
+            "total_resultados": total_resultados,
+            "por_pagina": por_pagina,
+            "por_pagina_opciones": por_pagina_opciones,
+            "orden": orden,
         }
     )
-    
+
 
 # ==========================================
 # ADMINISTRACIÓN DE ÁREAS

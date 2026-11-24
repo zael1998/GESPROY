@@ -37,6 +37,35 @@
                         <i class="bi bi-calendar3" aria-hidden="true"></i>
                         {% now "d/m/Y" %}
                     </span>
+
+                    <!-- SELECTOR DE ROL ACTIVO -->
+                    {% if request.rol_activo %}
+                        {% if request.roles_usuario|length > 1 %}
+                            <form method="post" action="{% url 'cambiar_rol_activo' %}" class="cuenta-selector-rol-form">
+                                {% csrf_token %}
+                                <label for="selector-rol-activo" class="cuenta-fecha-actual" style="gap: 0.35rem; cursor: pointer;">
+                                    <i class="bi bi-person-badge" aria-hidden="true"></i>
+                                    <select id="selector-rol-activo"
+                                            name="rol_code"
+                                            onchange="this.form.submit()"
+                                            aria-label="Cambiar vista de rol"
+                                            style="border: none; background: transparent; font: inherit; color: inherit; font-weight: 600; cursor: pointer; outline: none;">
+                                        {% for rol in request.roles_usuario %}
+                                            <option value="{{ rol.code }}" {% if rol.code == request.rol_activo.code %}selected{% endif %}>
+                                                {{ rol.nombre }}
+                                            </option>
+                                        {% endfor %}
+                                    </select>
+                                </label>
+                            </form>
+                        {% else %}
+                            <span class="cuenta-fecha-actual" title="Rol activo">
+                                <i class="bi bi-person-badge" aria-hidden="true"></i>
+                                {{ request.rol_activo.nombre }}
+                            </span>
+                        {% endif %}
+                    {% endif %}
+
                     <div class="cuenta-usuario-cabecera" aria-label="Opciones de la cuenta">
                         {% if request.user.is_staff or request.user.is_superuser %}
                         <a href="{% url 'mi_cambiar_clave' %}"
@@ -122,7 +151,7 @@
                     Publicaciones
                 </a>
                 <!-- OPCIONES DE ADMINISTRADOR-->
-                {% if request.user.is_authenticated and request.user.is_staff or request.user.is_authenticated and request.user.is_superuser %}
+                {% if request.rol_activo and request.rol_activo.code == 'ADMIN' %}
                     <a href="{% url 'panel_administracion' %}"
                        class="gesproy-enlace {% if request.resolver_match.url_name == 'panel_administracion' or request.resolver_match.url_name == 'gestion_validadores' or request.resolver_match.url_name == 'gestion_usuarios' or request.resolver_match.url_name == 'crear_usuario' or request.resolver_match.url_name == 'editar_usuario' or request.resolver_match.url_name == 'cambiar_clave_usuario' %}activo{% endif %}">
                         <i class="bi bi-gear"></i>
@@ -163,7 +192,7 @@
                    class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'mis_horas' %}activo{% endif %}">
                     <i class="bi bi-calendar-check"></i> Mis horas
                 </a>
-                {% if not request.user.is_staff and not request.user.es_admin and request.user.investigador.puede_validar_horas %}
+                {% if request.rol_activo and request.rol_activo.code == 'INVESTIGADOR' and request.user.investigador.puede_validar_horas %}
                     <a href="{% url 'horas:validar_horas' %}"
                        class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'validar_horas' %}activo{% endif %}">
                         <i class="bi bi-check2-square"></i> Validar horas
@@ -180,7 +209,7 @@
          NAVEGACIÓN SECUNDARIA DE ADMINISTRACIÓN
          Acceso a la pantalla nueva de validadores.
     ==========================================-->
-    {% if request.user.is_authenticated and request.user.is_staff or request.user.is_authenticated and request.user.is_superuser %}
+    {% if request.rol_activo and request.rol_activo.code == 'ADMIN' %}
         {% if request.resolver_match.url_name == 'panel_administracion' or request.resolver_match.url_name == 'gestion_validadores' or request.resolver_match.url_name == 'gestion_usuarios' or request.resolver_match.url_name == 'crear_usuario' or request.resolver_match.url_name == 'editar_usuario' or request.resolver_match.url_name == 'cambiar_clave_usuario' %}
             <nav class="gesproy-subnav" aria-label="Secciones de administración">
                 <div class="gesproy-subnav-contenido">
@@ -249,7 +278,7 @@
                     Denegados
                 </a>
                 <!-- AÑADIR PROYECTO: SOLO ADMINISTRADORES-->
-                {% if request.user.is_authenticated and request.user.is_staff or request.user.is_authenticated and request.user.is_superuser %}
+                {% if request.rol_activo and request.rol_activo.code == 'ADMIN' %}
                     <a href="{% url 'crear_proyecto' %}"
                        class="gesproy-subnav-enlace gesproy-subnav-enlace--anadir {% if request.resolver_match.url_name == 'crear_proyecto' %}activo{% endif %}">
                         <i class="bi bi-plus-circle"></i>

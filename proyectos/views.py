@@ -413,7 +413,6 @@ def proyectos_en_negociacion(request):
 
 # PROYECTOS EN PROCESO
 
-
 @login_required
 def proyectos_en_proceso(request):
     proyectos = Proyecto.objects.filter(
@@ -422,53 +421,107 @@ def proyectos_en_proceso(request):
 
     proyectos = proyectos_visibles_para(request.user, proyectos)
 
+    # ORGANISMOS
+    organismos = Organismo.objects.exclude(
+        nombre__iexact="Sin definir"
+    ).order_by("nombre")
+
+    organismos_ids = set(
+        str(pk) for pk in organismos.values_list("pk", flat=True)
+    )
+
+    # FILTRO POR ORGANISMO
+    organismo_actual = request.GET.get("organismo", "").strip()
+
+    if organismo_actual == "sin_definir":
+        proyectos = proyectos.filter(organismo__isnull=True)
+    elif organismo_actual in organismos_ids:
+        proyectos = proyectos.filter(organismo_id=organismo_actual)
+    else:
+        organismo_actual = ""
+
     # BÚSQUEDA
     busqueda = request.GET.get("q", "").strip()
+
     if busqueda:
         proyectos = proyectos.filter(
             Q(acronimo__icontains=busqueda)
             | Q(nombre__icontains=busqueda)
         )
 
-    # FILTRO POR ORGANISMO
-    organismos = Organismo.objects.order_by("nombre")
-    organismo_actual = request.GET.get("organismo", "").strip()
-
-    if organismo_actual and organismo_actual.isdigit():
-        if organismos.filter(pk=organismo_actual).exists():
-            proyectos = proyectos.filter(organismo_id=organismo_actual)
-        else:
-            organismo_actual = ""
-    else:
-        organismo_actual = ""
-
-    # ORDEN ALFABÉTICO
+    # ORDENACIÓN
     orden = request.GET.get("orden", "asc")
-    if orden not in ("asc", "desc"):
+
+    ordenes_validos = (
+        "asc",
+        "desc",
+        "inicio_reciente",
+        "inicio_antiguo",
+        "fin_reciente",
+        "fin_antiguo",
+        "tiempo_mayor",
+        "tiempo_menor",
+        "horas_mayor",
+        "horas_menor",
+    )
+
+    if orden not in ordenes_validos:
         orden = "asc"
 
+    # Los órdenes alfabéticos y por fecha se resuelven en la base de datos.
     if orden == "desc":
-        proyectos = proyectos.order_by(Lower("acronimo").desc(), "pk")
+        proyectos = proyectos.order_by(
+            Lower("acronimo").desc(), "pk"
+        )
+    elif orden == "inicio_reciente":
+        proyectos = proyectos.order_by(
+            F("fecha_inicio").desc(nulls_last=True), "pk"
+        )
+    elif orden == "inicio_antiguo":
+        proyectos = proyectos.order_by(
+            F("fecha_inicio").asc(nulls_last=True), "pk"
+        )
+    elif orden == "fin_reciente":
+        proyectos = proyectos.order_by(
+            F("fecha_fin").desc(nulls_last=True), "pk"
+        )
+    elif orden == "fin_antiguo":
+        proyectos = proyectos.order_by(
+            F("fecha_fin").asc(nulls_last=True), "pk"
+        )
     else:
-        proyectos = proyectos.order_by(Lower("acronimo").asc(), "pk")
+        proyectos = proyectos.order_by(
+            Lower("acronimo").asc(), "pk"
+        )
 
-    # PAGINACIÓN
-    por_pagina_opciones = [10, 20, 50, 100]
-    try:
-        por_pagina = int(request.GET.get("por_pagina", 20))
-    except (TypeError, ValueError):
-        por_pagina = 20
+    # MATERIALIZAR TODOS LOS PROYECTOS FILTRADOS
+    proyectos_lista = list(proyectos)
+    ids_proyectos = [p.pk for p in proyectos_lista]
 
-    if por_pagina not in por_pagina_opciones:
-        por_pagina = 20
+    # CALCULAR HORAS PREVISTAS AGRUPADAS POR PROYECTO
+    horas_previstas_por_proyecto = {
+        fila["proyecto_id"]: fila["total"] or 0
+        for fila in Tarea.objects.filter(
+            proyecto_id__in=ids_proyectos
+        ).values("proyecto_id").annotate(
+            total=Sum("horas_estimadas")
+        )
+    }
 
-    paginador = Paginator(proyectos, por_pagina)
-    pagina = paginador.get_page(request.GET.get("pagina"))
+    # CALCULAR HORAS REALIZADAS AGRUPADAS POR PROYECTO
+    horas_realizadas_por_proyecto = {
+        fila["tarea__proyecto_id"]: fila["total"] or 0
+        for fila in RegistroHoras.objects.filter(
+            tarea__proyecto_id__in=ids_proyectos
+        ).values("tarea__proyecto_id").annotate(
+            total=Sum("horas")
+        )
+    }
 
-    # CALCULAR PORCENTAJES SOLO PARA ESTA PÁGINA
+    # CALCULAR PORCENTAJES PARA TODOS LOS PROYECTOS FILTRADOS
     hoy = timezone.localdate()
 
-    for proyecto in pagina.object_list:
+    for proyecto in proyectos_lista:
 
         proyecto.porcentaje_tiempo = 0
 
@@ -490,17 +543,13 @@ def proyectos_en_proceso(request):
                     0, min(100, porcentaje)
                 )
 
-        tareas = Tarea.objects.filter(proyecto=proyecto)
+        horas_previstas = horas_previstas_por_proyecto.get(
+            proyecto.pk, 0
+        )
 
-        horas_previstas = tareas.aggregate(
-            total=Sum("horas_estimadas")
-        )["total"] or 0
-
-        horas_realizadas = RegistroHoras.objects.filter(
-            tarea__proyecto=proyecto
-        ).aggregate(
-            total=Sum("horas")
-        )["total"] or 0
+        horas_realizadas = horas_realizadas_por_proyecto.get(
+            proyecto.pk, 0
+        )
 
         proyecto.porcentaje_trabajo = None
 
@@ -510,6 +559,49 @@ def proyectos_en_proceso(request):
             ) * 100
 
             proyecto.porcentaje_trabajo = min(100, porcentaje)
+
+    # ORDENAR POR PORCENTAJE
+    if orden == "tiempo_mayor":
+        proyectos_lista.sort(
+            key=lambda p: p.porcentaje_tiempo,
+            reverse=True
+        )
+
+    elif orden == "tiempo_menor":
+        proyectos_lista.sort(
+            key=lambda p: p.porcentaje_tiempo
+        )
+
+    elif orden == "horas_mayor":
+        proyectos_lista.sort(
+            key=lambda p: (
+                p.porcentaje_trabajo is not None,
+                p.porcentaje_trabajo or 0
+            ),
+            reverse=True
+        )
+
+    elif orden == "horas_menor":
+        proyectos_lista.sort(
+            key=lambda p: (
+                p.porcentaje_trabajo is None,
+                p.porcentaje_trabajo or 0
+            )
+        )
+
+    # PAGINACIÓN
+    por_pagina_opciones = [10, 20, 50, 100]
+
+    try:
+        por_pagina = int(request.GET.get("por_pagina", 20))
+    except (TypeError, ValueError):
+        por_pagina = 20
+
+    if por_pagina not in por_pagina_opciones:
+        por_pagina = 20
+
+    paginador = Paginator(proyectos_lista, por_pagina)
+    pagina = paginador.get_page(request.GET.get("pagina"))
 
     return render(
         request,
@@ -526,8 +618,6 @@ def proyectos_en_proceso(request):
             "por_pagina_opciones": por_pagina_opciones,
         }
     )
-
-
 
 # PROYECTOS FINALIZADOS
 

@@ -110,14 +110,30 @@ class EditarUsuarioForm(forms.ModelForm):
         )
         _estilizar_formulario(self)
 
-
 @login_required
 @require_http_methods(["GET"])
 def gestion_usuarios(request):
     _exigir_administrador(request.user)
 
     busqueda = request.GET.get("q", "").strip()[:100]
-    cuentas = Usuario.objects.all().order_by("last_name", "first_name", "username", "pk")
+    tipo = request.GET.get("tipo", "").strip()
+    estado = request.GET.get("estado", "").strip()
+    orden = request.GET.get("orden", "nombre_asc").strip()
+
+    # Número de registros por página
+    opciones_por_pagina = [10, 20, 50, 100]
+
+    try:
+        por_pagina = int(request.GET.get("por_pagina", 20))
+    except (TypeError, ValueError):
+        por_pagina = 20
+
+    if por_pagina not in opciones_por_pagina:
+        por_pagina = 20
+
+    cuentas = Usuario.objects.all()
+
+    # Búsqueda
     if busqueda:
         cuentas = cuentas.filter(
             Q(username__icontains=busqueda)
@@ -126,16 +142,62 @@ def gestion_usuarios(request):
             | Q(email__icontains=busqueda)
         )
 
-    paginador = Paginator(cuentas, 20)
+    # Filtro por tipo de cuenta
+    if tipo == "superadmin":
+        cuentas = cuentas.filter(is_superuser=True)
+    elif tipo == "admin":
+        cuentas = cuentas.filter(is_staff=True, is_superuser=False)
+    elif tipo == "investigador":
+        cuentas = cuentas.filter(is_staff=False, is_superuser=False)
+
+    # Filtro por estado
+    if estado == "activa":
+        cuentas = cuentas.filter(is_active=True)
+    elif estado == "inactiva":
+        cuentas = cuentas.filter(is_active=False)
+
+    # Ordenación
+    ordenaciones = {
+        "nombre_asc": ("last_name", "first_name", "username", "pk"),
+        "nombre_desc": ("-last_name", "-first_name", "-username", "-pk"),
+        "usuario_asc": ("username", "pk"),
+        "usuario_desc": ("-username", "-pk"),
+        "tipo_asc": ("-is_superuser", "-is_staff", "username"),
+        "tipo_desc": ("is_superuser", "is_staff", "username"),
+        "estado_asc": ("is_active", "username"),
+        "estado_desc": ("-is_active", "username"),
+    }
+
+    if orden not in ordenaciones:
+        orden = "nombre_asc"
+
+    cuentas = cuentas.order_by(*ordenaciones[orden])
+
+    # Paginación
+    paginador = Paginator(cuentas, por_pagina)
     pagina = paginador.get_page(request.GET.get("page", 1))
+
     for cuenta in pagina:
-        cuenta.puede_administrarse = _puede_gestionar_objetivo(request.user, cuenta)
+        cuenta.puede_administrarse = _puede_gestionar_objetivo(
+            request.user, cuenta
+        )
+
+    # Parámetros que deben conservarse al cambiar de página
+    parametros_paginacion = request.GET.copy()
+    parametros_paginacion.pop("page", None)
+    parametros_paginacion = parametros_paginacion.urlencode()
 
     return render(request, "usuarios/gestion_usuarios.html", {
         "pagina": pagina,
         "busqueda": busqueda,
+        "tipo": tipo,
+        "estado": estado,
+        "orden": orden,
+        "por_pagina": por_pagina,
+        "opciones_por_pagina": opciones_por_pagina,
+        "total_resultados": paginador.count,
+        "parametros_paginacion": parametros_paginacion,
     })
-
 
 @login_required
 @require_http_methods(["GET", "POST"])

@@ -6,6 +6,29 @@ from collections import defaultdict
 
 from django.utils import timezone
 
+class NivelConfidencialidad(models.TextChoices):
+    PUBLICO = "PUBLICO", "Público"
+    CESGA = "CESGA", "Cesga"
+    CONFIDENCIAL = "CONFIDENCIAL", "Confidencial"
+    RESTRINGIDO = "RESTRINGIDO", "Restringido"
+
+    
+    
+def puede_ver_nivel(usuario, nivel: str, es_participante_proyecto: bool = False) -> bool:
+    if not usuario or not usuario.is_authenticated:
+        return False
+
+    if usuario.is_superuser or usuario.tiene_algun_rol(["ADMIN", "GERENTE"]):
+        return True
+
+    if nivel in (NivelConfidencialidad.PUBLICO, NivelConfidencialidad.CESGA ):
+        return True
+
+    if nivel == NivelConfidencialidad.CONFIDENCIAL:
+        return es_participante_proyecto or usuario.tiene_rol("ADMINISTRATIVO")
+
+    return False
+
 class Organismo(models.Model):
 
     nombre = models.CharField(max_length=100)
@@ -139,6 +162,13 @@ class Proyecto(models.Model):
         null=True,
 
         blank=True
+
+    )
+
+    confidencialidad = models.CharField(
+        max_length=20,
+        choices=NivelConfidencialidad.choices,
+        default=NivelConfidencialidad.CESGA
 
     )
 
@@ -544,6 +574,12 @@ class Carpeta(models.Model):
 
     )
 
+    confidencialidad = models.CharField(
+        max_length=20,
+        choices=NivelConfidencialidad.choices,
+        default=NivelConfidencialidad.CESGA,
+    )
+
 # Comentario o descripción de la carpeta
     comentario = models.TextField(
 
@@ -574,6 +610,12 @@ class Archivo(models.Model):
     comentario = models.TextField(blank=True, default="")
 
     visible = models.BooleanField(default=True)
+
+    confidencialidad = models.CharField(
+        max_length=20,
+        choices=NivelConfidencialidad.choices,
+        default=NivelConfidencialidad.CESGA,
+    )
 
     proyecto = models.ForeignKey(
 

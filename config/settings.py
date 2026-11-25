@@ -15,6 +15,13 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+env_path = BASE_DIR / ".env"
+if env_path.exists():
+    for linea in env_path.read_text(encoding="utf-8").splitlines():
+        linea = linea.strip()
+        if linea and not linea.startswith("#") and "=" in linea:
+            clave, valor = linea.split("=", 1)
+            os.environ.setdefault(clave.strip(), valor.strip().strip('"').strip("'"))
 
 # ==========================================
 # SEGURIDAD
@@ -249,21 +256,21 @@ CSRF_TRUSTED_ORIGINS = [
 # ==========================================
 # LDEAP Autenticacion
 # ==========================================
-"""
-LDAP_SERVER_URI = env("LDAP_SERVER_URI")
-LDAP_BASE_DN = env("LDAP_BASE_DN")
+
+LDAP_SERVER_URI = os.environ.get("LDAP_SERVER_URI", "")
+LDAP_BASE_DN = os.environ.get("LDAP_BASE_DN", "dc=cesga,dc=es")
 
 
-LDAP_BIND_DN = env("LDAP_BIND_DN", default="")
-LDAP_BIND_PASSWORD = env("LDAP_BIND_PASSWORD", default="")
+LDAP_BIND_DN = os.environ.get("LDAP_BIND_DN", "")
+LDAP_BIND_PASSWORD = os.environ.get("LDAP_BIND_PASSWORD", "")
 
 
-LDAP_CONNECT_TIMEOUT = env.int("LDAP_CONNECT_TIMEOUT", default=5)
+LDAP_CONNECT_TIMEOUT = int(os.environ.get("LDAP_CONNECT_TIMEOUT", "5"))
 
 AUTHENTICATION_BACKENDS = [
-    "accounts.backends.CesgaLDAPBackend",
+    "usuarios.backends.backends.CesgaLDAPBackend",
     "django.contrib.auth.backends.ModelBackend",
-]"""
+]
 
 
 

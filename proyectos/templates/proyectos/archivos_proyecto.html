@@ -65,6 +65,15 @@
                     {{ formulario.fichero.errors }}
                 </div>
                 <div class="ap-campo">
+                    <label for="{{formulario.confidencialidad.id_for_label}}">
+                        {{formulario.confidencialidad.label}}
+                    </label>
+                    {{formulario.confidencialidad}}
+                    {% if formulario.confidencialidad.errors %}
+                        <div class="ap-error">{{formulario.confidencialidad.errors}}</div>
+                    {% endif %}
+                </div>
+                <div class="ap-campo">
                     <label for="{{ formulario.comentario.id_for_label }}">Comentario</label>
                     {{ formulario.comentario }}
                     {{ formulario.comentario.errors }}
@@ -85,6 +94,13 @@
                     <label for="nombre-carpeta">Nombre de la carpeta</label>
                     <input required maxlength="100" id="nombre-carpeta" class="ap-input" name="nombre" placeholder="Ej. Documentación técnica">
                 </div>
+                <select name="confidencialidad" class="ap-input" aria-label="Nivel de confidencialidad">
+                    {% for valor, etiqueta in niveles_confidencialidad %}
+                        <option value="{{ valor }}" {% if valor == proyecto.confidencialidad %}selected{% endif %}>
+                            {{ etiqueta }}
+                        </option>
+                    {% endfor %}
+                </select>
                 <button class="ap-boton ap-secundario" type="submit">Crear carpeta</button>
             </form>
         </div>

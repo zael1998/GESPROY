@@ -34,7 +34,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from usuarios.models import Investigador
-from .models import Archivo, Carpeta, Dedicacion, Proyecto
+from .models import Archivo, Carpeta, Dedicacion, Proyecto, NivelConfidencialidad, puede_ver_nivel
 
 logger = logging.getLogger(__name__)
 CARPETA_PRIVADA = Path(settings.BASE_DIR) / "media_privada_gesproy"
@@ -64,6 +64,13 @@ class SubirArchivoForm(forms.Form):
     )
     descomprimir_zip = forms.BooleanField(required=False, label="Descomprimir ZIP en carpetas")
 
+    confidencialidad = forms.ChoiceField(
+        label="Nivel de Confidencialidad",
+        choices=NivelConfidencialidad.choices,
+        widget=forms.Select(attrs={"class": "ap-input"}),
+
+    )
+
     def clean_fichero(self):
         f = self.cleaned_data["fichero"]
         self.nombre_original = _nombre_valido(f.name, archivo=True)
@@ -78,6 +85,18 @@ class SubirArchivoForm(forms.Form):
         ):
             raise forms.ValidationError("La opción de descomprimir solo se admite para ZIP.")
         return data
+
+    def __init__(self, *args, usuario=None, proyecto=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        participante = _es_participante(usuario, proyecto) if (usuario and proyecto) else False
+        if usuario:
+            self.fields["confidencialidad"].choices = [
+                (valor, etiqueta)
+                for valor, etiqueta in NivelConfidencialidad.choices
+                if puede_ver_nivel(usuario, valor, participante)
+            ]
+        if proyecto and not self.is_bound:
+            self.fields["confidencialidad"].initial = proyecto.confidencialidad
 
 
 def _nombre_valido(valor, *, archivo=False):
@@ -96,6 +115,15 @@ def _admin(usuario):
     return bool(usuario.is_authenticated and usuario.is_active
                 and (usuario.is_staff or usuario.is_superuser))
 
+def _es_participante(usuario, proyecto):
+    inv = _investigador(usuario)
+    if not inv:
+        return False
+    return (
+        proyecto.investigador_principal_id == inv.pk
+        or Dedicacion.objects.filter(proyecto=proyecto, investigador=inv).exists()
+    )
+
 
 def _investigador(usuario):
     if not usuario.is_authenticated or not usuario.is_active:
@@ -104,29 +132,37 @@ def _investigador(usuario):
 
 
 def _permisos(usuario, proyecto):
-    """(ver, gestionar, privilegiado) conforme a estados y roles del manual."""
-    admin = _admin(usuario)
+    """(ver, gestionar, privilegiado) conforme a estados y roles."""
+    if not usuario.is_authenticated or not usuario.is_active:
+        return False, False, False
+
+    es_admin_o_gerente = usuario.is_superuser or usuario.tiene_algun_rol(["ADMIN", "GERENTE"])
+    es_administrativo = usuario.tiene_rol("ADMINISTRATIVO")
     inv = _investigador(usuario)
     principal = bool(inv and proyecto.investigador_principal_id == inv.pk)
-    asociado = bool(inv and Dedicacion.objects.filter(
-        proyecto=proyecto, investigador=inv
-    ).exists())
-    privilegiado = admin or principal
+    asociado = bool(inv and Dedicacion.objects.filter(proyecto=proyecto, investigador=inv).exists())
+    participante = principal or asociado
+
+    if not puede_ver_nivel(usuario, proyecto.confidencialidad, participante):
+        return False, False, False
+
+    privilegiado = es_admin_o_gerente or principal
     estado = proyecto.estado
     if estado in ESTADOS_PREVIOS:
-        ver = admin or principal or asociado
+        ver = es_admin_o_gerente or es_administrativo or participante
         gestionar = ver
     elif estado == "PROCESO":
-        ver = admin or bool(inv)  # Visibles para investigadores, asociados o no
-        gestionar = privilegiado
+        ver = True
+        gestionar = privilegiado or es_administrativo
     elif estado == "FINALIZADO":
-        ver = admin or bool(inv)
+        ver = True
         gestionar = False
     elif estado == "DENEGADO":
-        ver = admin or principal or asociado
+        ver = es_admin_o_gerente or es_administrativo or participante
         gestionar = False
     else:
         ver = gestionar = False
+
     return ver, gestionar, privilegiado
 
 
@@ -154,6 +190,8 @@ def _carpeta(proyecto, carpeta_id, usuario):
         visto.add(nodo.pk)
         if not nodo.visible:
             raise PermissionDenied("Esta carpeta no es visible para tu usuario.")
+        if not puede_ver_nivel(usuario, nodo.confidencialidad, _es_participante(usuario, proyecto)):
+            raise PermissionDenied("No tienes nivel de acceso para esta carpeta.")
         nodo = nodo.carpeta_padre
     return actual
 
@@ -191,6 +229,8 @@ def _documento(proyecto, archivo_id, usuario):
     _carpeta(proyecto, doc.carpeta_id, usuario)
     if not doc.visible and not _permisos(usuario, proyecto)[2]:
         raise PermissionDenied("Este documento está oculto.")
+    if not puede_ver_nivel(usuario, doc.confidencialidad, _es_participante(usuario, proyecto)):
+        raise PermissionDenied("No tienes nivel de acceso para este documento.")
     ruta = str(doc.ruta_subida.name or "")
     if not _ruta_compatible(proyecto, ruta):
         raise Http404("Archivo antiguo pendiente de migración al almacenamiento privado.")
@@ -254,7 +294,10 @@ def _url_listado(proyecto, carpeta):
     return f"{url}?{urlencode({'carpeta': carpeta.pk})}" if carpeta else url
 
 
-def _guardar_fisico(proyecto, carpeta, nombre, contenido, comentario=""):
+def _guardar_fisico(
+    proyecto, carpeta, nombre, contenido, comentario="",
+    confidencialidad=NivelConfidencialidad.CESGA,
+):
     """Llamar dentro de transaction.atomic. El llamador limpia ante error."""
     nombre = _nombre_libre(proyecto, carpeta, nombre)
     ruta = almacen_privado.save(_ruta_privada(proyecto, nombre), contenido)
@@ -263,6 +306,7 @@ def _guardar_fisico(proyecto, carpeta, nombre, contenido, comentario=""):
             proyecto=proyecto, carpeta=carpeta, nombre=nombre,
             ruta_subida=ruta, fecha_subida=timezone.localdate(),
             tamaño=contenido.size, visible=True, comentario=comentario,
+            confidencialidad=confidencialidad,
         )
         doc.full_clean()
         doc.save()
@@ -315,7 +359,10 @@ def _leer_zip(fichero):
     return preparados
 
 
-def _carpeta_zip(proyecto, actual, ruta_directorios):
+def _carpeta_zip(
+    proyecto, actual, ruta_directorios,
+    confidencialidad=NivelConfidencialidad.CESGA,
+):
     for nombre in ruta_directorios:
         sub = Carpeta.objects.filter(
             proyecto=proyecto, carpeta_padre=actual, nombre__iexact=nombre
@@ -324,6 +371,7 @@ def _carpeta_zip(proyecto, actual, ruta_directorios):
             sub = Carpeta.objects.create(
                 proyecto=proyecto, carpeta_padre=actual,
                 nombre=nombre, comentario="", visible=True,
+                confidencialidad=confidencialidad,
             )
         actual = sub
     return actual
@@ -339,6 +387,8 @@ def archivos_proyecto(request, proyecto_id):
     form = SubirArchivoForm(
         request.POST if request.method == "POST" else None,
         request.FILES if request.method == "POST" else None,
+        usuario=request.user,
+        proyecto=proyecto
     )
     if request.method == "POST":
         _acceso(request.user, proyecto, escritura=True)
@@ -357,18 +407,24 @@ def archivos_proyecto(request, proyecto_id):
                     )["total"] or 0
                     if ocupado + tamanio > MAX_PROYECTO:
                         raise ValidationError("Supera los 100 MiB permitidos en este proyecto.")
+                    confidencialidad = form.cleaned_data["confidencialidad"]
                     if archivos_zip is None:
                         rutas_creadas.append(_guardar_fisico(
                             proyecto, actual, form.nombre_original, fichero,
                             form.cleaned_data["comentario"],
+                            confidencialidad=confidencialidad,
                         ))
                     else:
                         for partes, data in archivos_zip:
-                            destino = _carpeta_zip(proyecto, actual, partes[:-1])
+                            destino = _carpeta_zip(
+                                proyecto, actual, partes[:-1],
+                                confidencialidad=confidencialidad,
+                            )
                             if not privilegiado:
                                 _carpeta(proyecto, destino.pk, request.user)
                             rutas_creadas.append(_guardar_fisico(
                                 proyecto, destino, partes[-1], ContentFile(data),
+                                confidencialidad=confidencialidad,
                             ))
             except ValidationError as exc:
                 for ruta in rutas_creadas:
@@ -384,13 +440,23 @@ def archivos_proyecto(request, proyecto_id):
                 return redirect(_url_listado(proyecto, actual))
 
     # La lista de carpetas y rutas se filtra también en el servidor.
-    carpetas_hijas = list(Carpeta.objects.filter(
-        proyecto=proyecto, carpeta_padre=actual,
-    ).order_by("nombre", "pk"))
-    carpetas_hijas = [c for c in carpetas_hijas if privilegiado or c.visible]
-    archivos = _archivos_qs(proyecto).filter(carpeta=actual).order_by("nombre", "pk")
+    participante = _es_participante(request.user, proyecto)
+
+    carpetas_hijas = [
+        c for c in Carpeta.objects.filter(proyecto=proyecto, carpeta_padre=actual).order_by("nombre", "pk")
+        if (privilegiado or c.visible) and puede_ver_nivel(request.user, c.confidencialidad, participante)
+    ]
+
+    archivos_qs = _archivos_qs(proyecto).filter(carpeta=actual).order_by("nombre", "pk")
+
     if not privilegiado:
-        archivos = archivos.filter(visible=True)
+        archivos_qs = archivos_qs.filter(visible=True)
+
+    archivos = [
+        a for a in archivos_qs
+        if puede_ver_nivel(request.user, a.confidencialidad, participante)
+    ]
+
     opciones = []
     for carpeta in Carpeta.objects.filter(proyecto=proyecto).order_by("nombre", "pk"):
         if not privilegiado:
@@ -431,9 +497,10 @@ def archivos_proyecto(request, proyecto_id):
         "formulario": form,
         "puede_gestionar": puede_gestionar,
         "privilegiado": privilegiado,
-        "cantidad_archivos": archivos.count(),
+        "cantidad_archivos": len(archivos),
         "ocupado": ocupado,
         "limite_proyecto": MAX_PROYECTO,
+        "niveles_confidencialidad": form.fields["confidencialidad"].choices,
     })
 
 

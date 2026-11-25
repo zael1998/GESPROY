@@ -2782,6 +2782,8 @@ def volver_estado_anterior_denegado(request, id):
 # ADMINISTRACIÓN DE VALIDADORES
 # ==========================================
 
+
+
 @staff_member_required
 def gestion_validadores(request):
     """Solo los administradores habilitan o deshabilitan validadores."""
@@ -2831,33 +2833,155 @@ def gestion_validadores(request):
 
         return redirect("gestion_validadores")
 
+    # CONSULTA INICIAL
     investigadores = (
-        Investigador.objects.select_related("usuario")
+        Investigador.objects
+        .select_related("usuario")
         .annotate(
             asignaciones_como_validador=Count(
                 "dedicaciones_como_validador"
             )
         )
-        .order_by(
+    )
+
+    # BÚSQUEDA
+    busqueda = request.GET.get("q", "").strip()[:100]
+
+    if busqueda:
+        investigadores = investigadores.filter(
+            Q(usuario__username__icontains=busqueda)
+            | Q(usuario__first_name__icontains=busqueda)
+            | Q(usuario__last_name__icontains=busqueda)
+            | Q(usuario__email__icontains=busqueda)
+        )
+
+    # FILTRO DE AUTORIZACIÓN
+    estado = request.GET.get("estado", "")
+
+    if estado == "autorizado":
+        investigadores = investigadores.filter(
+            puede_validar_horas=True
+        )
+    elif estado == "no_autorizado":
+        investigadores = investigadores.filter(
+            puede_validar_horas=False
+        )
+
+    # FILTRO DE ESTADO DE CUENTA
+    cuenta = request.GET.get("cuenta", "")
+
+    if cuenta == "activa":
+        investigadores = investigadores.filter(
+            usuario__is_active=True
+        )
+    elif cuenta == "inactiva":
+        investigadores = investigadores.filter(
+            usuario__is_active=False
+        )
+
+    # FILTRO DE ASIGNACIONES
+    asignaciones = request.GET.get("asignaciones", "")
+
+    if asignaciones == "con_asignaciones":
+        investigadores = investigadores.filter(
+            asignaciones_como_validador__gt=0
+        )
+    elif asignaciones == "sin_asignaciones":
+        investigadores = investigadores.filter(
+            asignaciones_como_validador=0
+        )
+
+    # ORDENACIÓN
+    orden = request.GET.get("orden", "nombre_asc")
+
+    ordenaciones = {
+        "nombre_asc": (
             "usuario__last_name",
             "usuario__first_name",
             "usuario__username",
-        )
+        ),
+        "nombre_desc": (
+            "-usuario__last_name",
+            "-usuario__first_name",
+            "usuario__username",
+        ),
+        "usuario_asc": (
+            "usuario__username",
+        ),
+        "usuario_desc": (
+            "-usuario__username",
+        ),
+        "asignaciones_asc": (
+            "asignaciones_como_validador",
+        ),
+        "asignaciones_desc": (
+            "-asignaciones_como_validador",
+        ),
+        "estado_asc": (
+            "puede_validar_horas",
+        ),
+        "estado_desc": (
+            "-puede_validar_horas",
+        ),
+    }
+
+    if orden not in ordenaciones:
+        orden = "nombre_asc"
+
+    investigadores = investigadores.order_by(
+        *ordenaciones[orden]
     )
+
+    # TOTAL DE RESULTADOS
+    total_resultados = investigadores.count()
+
+    # RESULTADOS POR PÁGINA
+    opciones_por_pagina = [10, 20, 50, 100]
+
+    try:
+        por_pagina = int(request.GET.get("por_pagina", 20))
+    except (TypeError, ValueError):
+        por_pagina = 20
+
+    if por_pagina not in opciones_por_pagina:
+        por_pagina = 20
+
+    # PAGINACIÓN
+    paginador = Paginator(
+        investigadores,
+        por_pagina,
+    )
+
+    pagina = paginador.get_page(
+        request.GET.get("page", 1)
+    )
+
+    # CONSERVAR FILTROS Y ORDENACIÓN AL CAMBIAR DE PÁGINA
+    parametros = request.GET.copy()
+    parametros.pop("page", None)
 
     return render(
         request,
         "proyectos/gestion_validadores.html",
-        {"investigadores": investigadores},
+        {
+            "pagina": pagina,
+            "busqueda": busqueda,
+            "estado": estado,
+            "cuenta": cuenta,
+            "asignaciones": asignaciones,
+            "orden": orden,
+            "por_pagina": por_pagina,
+            "opciones_por_pagina": opciones_por_pagina,
+            "total_resultados": total_resultados,
+            "parametros_paginacion": parametros.urlencode(),
+        },
     )
-
 
 @staff_member_required
 def panel_administracion(request):
-
     return render(
         request,
-        "proyectos/panel_administracion.html"
+        "proyectos/panel_administracion.html",
     )
 
 

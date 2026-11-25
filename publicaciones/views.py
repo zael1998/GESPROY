@@ -12,34 +12,99 @@ from .forms import PublicacionForm
 from .models import Publicacion
 from .permisos import puede_descargar, puede_editar, proyectos_permitidos
 
+from django.core.paginator import Paginator
+from django.http import QueryDict
 
 @login_required
 def lista_publicaciones(request):
     publicaciones = Publicacion.objects.prefetch_related("proyectos").all()
+
+    # Criterios de búsqueda
     titulo = request.GET.get("titulo", "").strip()[:200]
     autores = request.GET.get("autores", "").strip()[:200]
     anio = request.GET.get("anio", "").strip()
+
     if titulo:
         publicaciones = publicaciones.filter(titulo__icontains=titulo)
+
     if autores:
         publicaciones = publicaciones.filter(autores__icontains=autores)
+
     if anio:
         if anio.isdigit() and len(anio) == 4:
             publicaciones = publicaciones.filter(anio=int(anio))
         else:
             publicaciones = publicaciones.none()
-    publicaciones = publicaciones[:200]
-    permitidos = set(proyectos_permitidos(request.user).values_list("pk", flat=True))
+
+    # Ordenación permitida
+    orden = request.GET.get("orden", "anio_desc")
+
+    opciones_orden = {
+        "titulo_asc": ("titulo", "pk"),
+        "titulo_desc": ("-titulo", "pk"),
+        "autores_asc": ("autores", "pk"),
+        "autores_desc": ("-autores", "pk"),
+        "anio_asc": ("anio", "titulo", "pk"),
+        "anio_desc": ("-anio", "titulo", "pk"),
+    }
+
+    if orden not in opciones_orden:
+        orden = "anio_desc"
+
+    publicaciones = publicaciones.order_by(*opciones_orden[orden])
+
+    # Paginación
+    opciones_por_pagina = [10, 20, 50, 100]
+
+    try:
+        por_pagina = int(request.GET.get("por_pagina", 20))
+    except (TypeError, ValueError):
+        por_pagina = 20
+
+    if por_pagina not in opciones_por_pagina:
+        por_pagina = 20
+
+    paginador = Paginator(publicaciones, por_pagina)
+    pagina = paginador.get_page(request.GET.get("page", 1))
+
+    # Permisos y datos de cada publicación de la página actual
+    permitidos = set(
+        proyectos_permitidos(request.user).values_list("pk", flat=True)
+    )
+
     filas = []
-    for publicacion in publicaciones:
+
+    for publicacion in pagina:
         proyecto_ids = {p.pk for p in publicacion.proyectos.all()}
+
         filas.append({
             "obj": publicacion,
-            "descargable": publicacion.difusion != Publicacion.CONFIDENCIAL or request.user.is_staff or request.user.is_superuser or bool(proyecto_ids & permitidos),
+            "descargable": (
+                publicacion.difusion != Publicacion.CONFIDENCIAL
+                or request.user.is_staff
+                or request.user.is_superuser
+                or bool(proyecto_ids & permitidos)
+            ),
             "editable": puede_editar(request.user, publicacion),
         })
-    return render(request, "publicaciones/lista.html", {"filas": filas, "titulo": titulo, "autores": autores, "anio": anio, "puede_crear": proyectos_permitidos(request.user).exists()})
 
+    # Conservar los filtros y la ordenación al cambiar de página
+    parametros_paginacion = request.GET.copy()
+    parametros_paginacion.pop("page", None)
+
+    return render(request, "publicaciones/lista.html", {
+        "filas": filas,
+        "pagina": pagina,
+        "titulo": titulo,
+        "autores": autores,
+        "anio": anio,
+        "orden": orden,
+        "por_pagina": por_pagina,
+        "opciones_por_pagina": opciones_por_pagina,
+        "total_resultados": paginador.count,
+        "parametros_paginacion": parametros_paginacion.urlencode(),
+        "puede_crear": proyectos_permitidos(request.user).exists(),
+    })
 
 @login_required
 def crear_publicacion(request):

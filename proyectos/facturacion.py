@@ -109,44 +109,192 @@ class MovimientoEconomicoForm(forms.ModelForm):
 def facturacion_proyectos(request):
     """Acceso directo para los administradores: elegir un proyecto."""
     if not _es_admin(request.user):
-        raise PermissionDenied("Esta lista solo está disponible para administradores.")
+        raise PermissionDenied(
+            "Esta lista solo está disponible para administradores."
+        )
 
     consulta = Proyecto.objects.filter(
         estado__in=ESTADOS_FACTURACION,
-    ).order_by("acronimo", "pk")
+    )
 
+    # BÚSQUEDA
     busqueda = request.GET.get("q", "").strip()[:100]
+
     if busqueda:
         consulta = consulta.filter(
-            Q(acronimo__icontains=busqueda) | Q(nombre__icontains=busqueda)
+            Q(acronimo__icontains=busqueda) |
+            Q(nombre__icontains=busqueda)
         )
 
-    pagina = Paginator(consulta, 25).get_page(request.GET.get("page"))
-    ids = [p.pk for p in pagina.object_list]
-    totales = {pk: {"INGRESO": CERO, "GASTO": CERO} for pk in ids}
+    # FILTRO POR ESTADO
+    estado = request.GET.get("estado", "").strip()
 
-    # Los tipos son CharField; __iexact también acepta registros antiguos
-    # guardados en minúsculas, sin migrar ni editar sus datos.
+    if estado in ESTADOS_FACTURACION:
+        consulta = consulta.filter(estado=estado)
+    else:
+        estado = ""
+
+    # OBTENER TODOS LOS PROYECTOS FILTRADOS
+    proyectos = list(consulta)
+
+    # CALCULAR INGRESOS, GASTOS Y BALANCE
+    ids = [proyecto.pk for proyecto in proyectos]
+
+    totales = {
+        pk: {
+            "INGRESO": CERO,
+            "GASTO": CERO,
+        }
+        for pk in ids
+    }
+
     if ids:
         movimientos = MovimientoEconomico.objects.filter(
             proyecto_id__in=ids,
-        ).values("proyecto_id", "tipo_movimiento", "importe")
+        ).values(
+            "proyecto_id",
+            "tipo_movimiento",
+            "importe",
+        )
+
         for mov in movimientos:
-            tipo = (mov["tipo_movimiento"] or "").upper().strip()
+            tipo = (
+                mov["tipo_movimiento"] or ""
+            ).upper().strip()
+
             if tipo in TIPOS:
                 totales[mov["proyecto_id"]][tipo] += mov["importe"]
 
-    for proyecto in pagina.object_list:
+    for proyecto in proyectos:
         cifras = totales[proyecto.pk]
+
         proyecto.fact_ingresos = cifras["INGRESO"]
         proyecto.fact_gastos = cifras["GASTO"]
-        proyecto.fact_saldo = cifras["INGRESO"] - cifras["GASTO"]
+        proyecto.fact_saldo = (
+            cifras["INGRESO"] - cifras["GASTO"]
+        )
 
-    return render(request, "proyectos/facturacion/proyectos.html", {
-        "pagina": pagina,
-        "busqueda": busqueda,
-    })
+    # ORDENACIÓN
+    orden = request.GET.get("orden", "").strip()
 
+    ordenes_validos = [
+        "ingresos_asc",
+        "ingresos_desc",
+        "gastos_asc",
+        "gastos_desc",
+        "balance_asc",
+        "balance_desc",
+    ]
+
+    if orden not in ordenes_validos:
+        orden = ""
+
+    if orden == "ingresos_asc":
+        proyectos.sort(
+            key=lambda p: (
+                p.fact_ingresos,
+                p.acronimo or "",
+                p.pk,
+            )
+        )
+
+    elif orden == "ingresos_desc":
+        proyectos.sort(
+            key=lambda p: (
+                p.fact_ingresos,
+                p.acronimo or "",
+                p.pk,
+            ),
+            reverse=True,
+        )
+
+    elif orden == "gastos_asc":
+        proyectos.sort(
+            key=lambda p: (
+                p.fact_gastos,
+                p.acronimo or "",
+                p.pk,
+            )
+        )
+
+    elif orden == "gastos_desc":
+        proyectos.sort(
+            key=lambda p: (
+                p.fact_gastos,
+                p.acronimo or "",
+                p.pk,
+            ),
+            reverse=True,
+        )
+
+    elif orden == "balance_asc":
+        proyectos.sort(
+            key=lambda p: (
+                p.fact_saldo,
+                p.acronimo or "",
+                p.pk,
+            )
+        )
+
+    elif orden == "balance_desc":
+        proyectos.sort(
+            key=lambda p: (
+                p.fact_saldo,
+                p.acronimo or "",
+                p.pk,
+            ),
+            reverse=True,
+        )
+
+    else:
+        proyectos.sort(
+            key=lambda p: (
+                p.acronimo or "",
+                p.pk,
+            )
+        )
+
+    # TOTAL DE RESULTADOS
+    total_resultados = len(proyectos)
+
+    # REGISTROS POR PÁGINA
+    por_pagina_opciones = [10, 20, 50]
+
+    try:
+        por_pagina = int(request.GET.get("por_pagina", 10))
+    except (TypeError, ValueError):
+        por_pagina = 10
+
+    if por_pagina not in por_pagina_opciones:
+        por_pagina = 10
+
+    # PAGINACIÓN
+    paginador = Paginator(proyectos, por_pagina)
+    pagina = paginador.get_page(request.GET.get("page"))
+
+    # OPCIONES DE ESTADO PARA EL FILTRO
+    opciones_estado = [
+        (valor, etiqueta)
+        for valor, etiqueta in Proyecto._meta.get_field(
+            "estado"
+        ).choices
+        if valor in ESTADOS_FACTURACION
+    ]
+
+    return render(
+        request,
+        "proyectos/facturacion/proyectos.html",
+        {
+            "pagina": pagina,
+            "busqueda": busqueda,
+            "estado": estado,
+            "orden": orden,
+            "total_resultados": total_resultados,
+            "por_pagina": por_pagina,
+            "por_pagina_opciones": por_pagina_opciones,
+            "opciones_estado": opciones_estado,
+        }
+    )
 
 @login_required
 @require_http_methods(["GET"])

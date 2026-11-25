@@ -1,98 +1,426 @@
+
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Gestión de validadores · Gesproy{% endblock %}
 
 {% block extra_css %}
 {{ block.super }}
+<link rel="stylesheet" href="{% static 'css/gestion_usuarios.css' %}">
+<link rel="stylesheet" href="{% static 'css/listado_proyectos.css' %}">
+
 <style>
-    .validadores-contenedor { max-width: 1080px; margin: 30px auto; padding: 0 18px; }
-    .validadores-cabecera { display:flex; gap:15px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; margin-bottom:20px; }
-    .validadores-cabecera h1 { margin:0 0 8px; font-size:25px; }
-    .validadores-explicacion { color:#64748b; max-width:800px; line-height:1.5; }
-    .validadores-tarjeta { background:white; border:1px solid #d8e0e9; border-radius:12px; overflow:hidden; }
-    .validadores-tabla { width:100%; border-collapse:collapse; }
-    .validadores-tabla th, .validadores-tabla td { padding:14px 15px; border-bottom:1px solid #e7edf3; text-align:left; }
-    .validadores-tabla th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:#64748b; background:#f8fafc; }
-    .validadores-tabla tr:last-child td { border-bottom:none; }
-    .validadores-badge { padding:4px 9px; border-radius:14px; font-size:12px; background:#ecfdf3; color:#087443; font-weight:600; }
-    .validadores-badge.no { background:#f1f5f9; color:#475569; }
-    .validadores-boton { border:1px solid #0690a9; color:#047e95; background:white; border-radius:7px; padding:8px 12px; cursor:pointer; font-weight:600; }
-    .validadores-boton.quitar { border-color:#cbd5e1; color:#475569; }
-    .validadores-boton:disabled { cursor:not-allowed; opacity:.5; }
-    .validadores-volver { display:inline-block; color:#087a95; text-decoration:none; margin-bottom:16px; }
-    @media(max-width:620px) {
-        .validadores-tarjeta { overflow-x:auto; }
-        .validadores-tabla { min-width:650px; }
+    .validadores-explicacion {
+        color: #64748b;
+        max-width: 800px;
+        line-height: 1.5;
+        margin-top: 8px;
+    }
+
+    .validadores-acciones-fila {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .validadores-boton {
+        border: 1px solid #0690a9;
+        color: #047e95;
+        background: white;
+        border-radius: 7px;
+        padding: 8px 12px;
+        cursor: pointer;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .validadores-boton.quitar {
+        border-color: #cbd5e1;
+        color: #475569;
+    }
+
+    .validadores-boton:disabled {
+        cursor: not-allowed;
+        opacity: .5;
+    }
+
+    .validadores-badge {
+        display: inline-block;
+        padding: 4px 9px;
+        border-radius: 14px;
+        font-size: 12px;
+        background: #ecfdf3;
+        color: #087443;
+        font-weight: 600;
+    }
+
+    .validadores-badge.no {
+        background: #f1f5f9;
+        color: #475569;
+    }
+
+    .validadores-tabla-acciones {
+        white-space: nowrap;
+    }
+
+    @media (max-width: 700px) {
+        .validadores-tabla-acciones {
+            white-space: normal;
+        }
     }
 </style>
 {% endblock %}
 
 {% block content %}
-<main class="validadores-contenedor">
-    <a class="validadores-volver" href="{% url 'panel_administracion' %}">← Volver a Administración</a>
-    <div class="validadores-cabecera">
+
+<section class="gu-pagina">
+
+    <!-- MIGAS DE PAN -->
+    <div class="gu-migas">
+        <a href="{% url 'panel_administracion' %}">Administración</a>
+        <i class="bi bi-chevron-right"></i>
+        <strong>Validadores</strong>
+    </div>
+
+    <!-- CABECERA -->
+    <div class="gu-cabecera">
         <div>
+            <span class="gu-eyebrow">
+                <i class="bi bi-shield-check"></i> ADMINISTRACIÓN
+            </span>
             <h1>Gestión de validadores</h1>
-            <p class="validadores-explicacion">
+            <p>
                 Autoriza a investigadores para validar horas. La autorización no les da
                 acceso a las horas de todo el centro: después deben ser asignados a
-                otros investigadores en la pestaña <strong>Investigadores</strong> de cada proyecto.
+                otros investigadores en la pestaña
+                <strong>Investigadores</strong> de cada proyecto.
                 <strong>Los administradores no pueden validar horas.</strong>
             </p>
         </div>
+
+        <div class="investigadores-cabecera-derecha">
+            <span class="listado-total">
+                {{ total_resultados }} resultados
+            </span>
+
+            <button type="button"
+                    class="listado-boton-filtros"
+                    id="toggle-filtros-validadores">
+                <i class="bi bi-funnel"></i>
+                Filtros
+            </button>
+        </div>
     </div>
 
-    <section class="validadores-tarjeta">
-        <table class="validadores-tabla">
-            <thead>
-                <tr>
-                    <th>Investigador</th>
-                    <th>Usuario</th>
-                    <th>Estado</th>
-                    <th>Asignaciones</th>
-                    <th>Acción</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for investigador in investigadores %}
-                <tr>
-                    <td>{{ investigador.usuario.get_full_name|default:investigador.usuario.username }}</td>
-                    <td>{{ investigador.usuario.username }}</td>
-                    <td>
-                        {% if investigador.puede_validar_horas %}
-                            <span class="validadores-badge">Autorizado</span>
-                        {% else %}
-                            <span class="validadores-badge no">No autorizado</span>
-                        {% endif %}
-                    </td>
-                    <td>{{ investigador.asignaciones_como_validador }}</td>
-                    <td>
-                        <form method="post">
-                            {% csrf_token %}
-                            <input type="hidden" name="investigador_id" value="{{ investigador.pk }}">
-                            {% if investigador.puede_validar_horas %}
-                                <input type="hidden" name="accion" value="desactivar">
-                                <button class="validadores-boton quitar" type="submit"
-                                    {% if investigador.asignaciones_como_validador %}disabled
-                                    title="Antes debes retirar sus asignaciones"{% endif %}>
-                                    Desactivar
-                                </button>
-                            {% else %}
-                                <input type="hidden" name="accion" value="activar">
-                                <button class="validadores-boton" type="submit"
-                                    {% if not investigador.usuario.is_active or investigador.usuario.is_staff or investigador.usuario.rol == 'ADMIN' %}disabled
-                                    title="Solo se autorizan investigadores activos que no sean administradores"{% endif %}>
-                                    Autorizar
-                                </button>
-                            {% endif %}
-                        </form>
-                    </td>
-                </tr>
-                {% empty %}
-                <tr><td colspan="5">Todavía no hay perfiles de investigador creados.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </section>
-</main>
+    <!-- MENSAJES -->
+    {% if messages %}
+        {% for mensaje in messages %}
+            <div class="gu-mensaje {% if 'error' in mensaje.tags %}gu-error{% endif %}"
+                 role="status">
+                {{ mensaje }}
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- TARJETA -->
+    <div class="gu-tarjeta">
+
+        <!-- FILTROS -->
+        <section class="listado-panel-filtros"
+                 id="panel-filtros-validadores"
+                 {% if not busqueda and not estado and not cuenta and not asignaciones %}hidden{% endif %}>
+
+            <form method="get" class="listado-formulario">
+
+                <div class="listado-campo listado-campo-busqueda">
+                    <label for="validador-query">Buscar investigador</label>
+
+                    <div class="listado-input-icono">
+                        <i class="bi bi-search"></i>
+                        <input
+                            type="search"
+                            id="validador-query"
+                            name="q"
+                            value="{{ busqueda }}"
+                            placeholder="Buscar por nombre, usuario o correo">
+                    </div>
+                </div>
+
+                <div class="listado-campo">
+                    <label for="filtro-estado-validadores">Autorización</label>
+
+                    <select id="filtro-estado-validadores" name="estado">
+                        <option value="">Todos</option>
+                        <option value="autorizado"
+                            {% if estado == "autorizado" %}selected{% endif %}>
+                            Autorizados
+                        </option>
+                        <option value="no_autorizado"
+                            {% if estado == "no_autorizado" %}selected{% endif %}>
+                            No autorizados
+                        </option>
+                    </select>
+                </div>
+
+                <div class="listado-campo">
+                    <label for="filtro-cuenta-validadores">Estado de cuenta</label>
+
+                    <select id="filtro-cuenta-validadores" name="cuenta">
+                        <option value="">Todas</option>
+                        <option value="activa"
+                            {% if cuenta == "activa" %}selected{% endif %}>
+                            Activas
+                        </option>
+                        <option value="inactiva"
+                            {% if cuenta == "inactiva" %}selected{% endif %}>
+                            Inactivas
+                        </option>
+                    </select>
+                </div>
+
+                <div class="listado-campo">
+                    <label for="filtro-asignaciones">Asignaciones</label>
+
+                    <select id="filtro-asignaciones" name="asignaciones">
+                        <option value="">Todas</option>
+                        <option value="con_asignaciones"
+                            {% if asignaciones == "con_asignaciones" %}selected{% endif %}>
+                            Con asignaciones
+                        </option>
+                        <option value="sin_asignaciones"
+                            {% if asignaciones == "sin_asignaciones" %}selected{% endif %}>
+                            Sin asignaciones
+                        </option>
+                    </select>
+                </div>
+
+                <input type="hidden" name="orden" value="{{ orden }}">
+                <input type="hidden" name="por_pagina" value="{{ por_pagina }}">
+
+                <div class="listado-acciones-filtro">
+                    <button type="submit" class="listado-boton-buscar">
+                        <i class="bi bi-search"></i>
+                        Buscar
+                    </button>
+
+                    <a href="{% url 'gestion_validadores' %}"
+                       class="listado-boton-limpiar">
+                        <i class="bi bi-x-circle"></i>
+                        Limpiar
+                    </a>
+                </div>
+
+            </form>
+        </section>
+
+        <!-- CONTROLES DE TABLA -->
+        <div class="listado-controles-tabla">
+
+            <div class="listado-selector-pagina">
+                <form method="get" id="form-orden-validadores">
+                    <input type="hidden" name="q" value="{{ busqueda }}">
+                    <input type="hidden" name="estado" value="{{ estado }}">
+                    <input type="hidden" name="cuenta" value="{{ cuenta }}">
+                    <input type="hidden" name="asignaciones" value="{{ asignaciones }}">
+                    <input type="hidden" name="por_pagina" value="{{ por_pagina }}">
+
+                    <label for="orden-validadores">Ordenar por:</label>
+
+                    <select id="orden-validadores"
+                            name="orden"
+                            onchange="this.form.submit()">
+
+                        <option value="nombre_asc" {% if orden == "nombre_asc" %}selected{% endif %}>
+                            Nombre: A-Z
+                        </option>
+                        <option value="nombre_desc" {% if orden == "nombre_desc" %}selected{% endif %}>
+                            Nombre: Z-A
+                        </option>
+                        <option value="usuario_asc" {% if orden == "usuario_asc" %}selected{% endif %}>
+                            Usuario: A-Z
+                        </option>
+                        <option value="usuario_desc" {% if orden == "usuario_desc" %}selected{% endif %}>
+                            Usuario: Z-A
+                        </option>
+                        <option value="asignaciones_asc" {% if orden == "asignaciones_asc" %}selected{% endif %}>
+                            Menos asignaciones primero
+                        </option>
+                        <option value="asignaciones_desc" {% if orden == "asignaciones_desc" %}selected{% endif %}>
+                            Más asignaciones primero
+                        </option>
+                        <option value="estado_asc" {% if orden == "estado_asc" %}selected{% endif %}>
+                            No autorizados primero
+                        </option>
+                        <option value="estado_desc" {% if orden == "estado_desc" %}selected{% endif %}>
+                            Autorizados primero
+                        </option>
+
+                    </select>
+                </form>
+            </div>
+
+            <div class="listado-selector-pagina">
+                <form method="get">
+                    <input type="hidden" name="q" value="{{ busqueda }}">
+                    <input type="hidden" name="estado" value="{{ estado }}">
+                    <input type="hidden" name="cuenta" value="{{ cuenta }}">
+                    <input type="hidden" name="asignaciones" value="{{ asignaciones }}">
+                    <input type="hidden" name="orden" value="{{ orden }}">
+
+                    <label for="por-pagina-validadores">Mostrar:</label>
+
+                    <select id="por-pagina-validadores"
+                            name="por_pagina"
+                            onchange="this.form.submit()">
+                        {% for cantidad in opciones_por_pagina %}
+                            <option value="{{ cantidad }}"
+                                {% if por_pagina == cantidad %}selected{% endif %}>
+                                {{ cantidad }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </form>
+            </div>
+
+        </div>
+
+        <!-- TABLA -->
+        <div class="proceso-tabla-contenedor">
+
+            <table class="proceso-tabla">
+                <thead>
+                    <tr>
+                        <th>Investigador</th>
+                        <th>Usuario</th>
+                        <th>Estado</th>
+                        <th>Asignaciones</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for investigador in pagina %}
+                        <tr>
+                            <td>
+                                <strong>
+                                    {{ investigador.usuario.get_full_name|default:investigador.usuario.username }}
+                                </strong>
+                            </td>
+
+                            <td>
+                                {{ investigador.usuario.username }}
+                            </td>
+
+                            <td>
+                                {% if investigador.puede_validar_horas %}
+                                    <span class="validadores-badge">
+                                        Autorizado
+                                    </span>
+                                {% else %}
+                                    <span class="validadores-badge no">
+                                        No autorizado
+                                    </span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {{ investigador.asignaciones_como_validador }}
+                            </td>
+
+                            <td class="validadores-tabla-acciones">
+                                <form method="post" class="validadores-acciones-fila">
+                                    {% csrf_token %}
+
+                                    <input type="hidden"
+                                           name="investigador_id"
+                                           value="{{ investigador.pk }}">
+
+                                    {% if investigador.puede_validar_horas %}
+                                        <input type="hidden"
+                                               name="accion"
+                                               value="desactivar">
+
+                                        <button
+                                            class="validadores-boton quitar"
+                                            type="submit"
+                                            {% if investigador.asignaciones_como_validador %}
+                                                disabled
+                                                title="Antes debes retirar sus asignaciones"
+                                            {% endif %}>
+                                            Desactivar
+                                        </button>
+                                    {% else %}
+                                        <input type="hidden"
+                                               name="accion"
+                                               value="activar">
+
+                                        <button
+                                            class="validadores-boton"
+                                            type="submit"
+                                            {% if not investigador.usuario.is_active or investigador.usuario.is_staff or investigador.usuario.rol == 'ADMIN' %}
+                                                disabled
+                                                title="Solo se autorizan investigadores activos que no sean administradores"
+                                            {% endif %}>
+                                            Autorizar
+                                        </button>
+                                    {% endif %}
+                                </form>
+                            </td>
+                        </tr>
+
+                    {% empty %}
+                        <tr>
+                            <td colspan="5" class="proceso-vacio">
+                                No se han encontrado investigadores con esos criterios.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+        </div>
+
+        <!-- PAGINACIÓN -->
+        {% if pagina.paginator.num_pages > 1 %}
+            <div class="listado-paginacion">
+                <span>
+                    Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+                    · {{ total_resultados }} resultados
+                </span>
+
+                <div>
+                    {% if pagina.has_previous %}
+                        <a href="?{{ parametros_paginacion }}&amp;page={{ pagina.previous_page_number }}">
+                            <i class="bi bi-chevron-left"></i>
+                            Anterior
+                        </a>
+                    {% endif %}
+
+                    {% if pagina.has_next %}
+                        <a href="?{{ parametros_paginacion }}&amp;page={{ pagina.next_page_number }}">
+                            Siguiente
+                            <i class="bi bi-chevron-right"></i>
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        {% endif %}
+
+    </div>
+
+</section>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const botonFiltros = document.getElementById("toggle-filtros-validadores");
+    const panelFiltros = document.getElementById("panel-filtros-validadores");
+
+    if (botonFiltros && panelFiltros) {
+        botonFiltros.addEventListener("click", function () {
+            panelFiltros.hidden = !panelFiltros.hidden;
+        });
+    }
+});
+</script>
+
 {% endblock %}

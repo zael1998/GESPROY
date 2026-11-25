@@ -3498,65 +3498,117 @@ def buscar_proyectos(request):
 
 @login_required
 def mis_proyectos(request):
-
-    # Investigador asociado al usuario autenticado
     investigador = Investigador.objects.filter(
         usuario=request.user
     ).first()
 
-    # Filtro: mostrar solo proyectos como responsable
-    solo_responsable = (
-        request.GET.get("solo_responsable") == "1"
-    )
+    solo_responsable = request.GET.get("solo_responsable") == "1"
+    busqueda = request.GET.get("q", "").strip()[:200]
+    estado = request.GET.get("estado", "").strip()
+
+    opciones_orden = {
+        "acronimo_asc": ("acronimo", "pk"),
+        "acronimo_desc": ("-acronimo", "pk"),
+        "nombre_asc": ("nombre", "pk"),
+        "nombre_desc": ("-nombre", "pk"),
+        "estado_asc": ("estado", "acronimo", "pk"),
+        "estado_desc": ("-estado", "acronimo", "pk"),
+    }
+
+    orden = request.GET.get("orden", "acronimo_asc")
+    if orden not in opciones_orden:
+        orden = "acronimo_asc"
+
+    opciones_por_pagina = [10, 20, 50, 100]
+
+    try:
+        por_pagina = int(request.GET.get("por_pagina", 20))
+    except (TypeError, ValueError):
+        por_pagina = 20
+
+    if por_pagina not in opciones_por_pagina:
+        por_pagina = 20
 
     if investigador is None:
-
-        proyectos = []
-
+        consulta = Proyecto.objects.none()
     else:
-
-        # Proyectos asociados mediante dedicaciones
         proyectos_asociados = Dedicacion.objects.filter(
             investigador=investigador
         ).values("proyecto_id")
 
-        # Proyectos donde participa o es responsable
         consulta = Proyecto.objects.filter(
             Q(investigador_principal=investigador)
             | Q(id__in=proyectos_asociados)
         )
 
         if solo_responsable:
-
             consulta = consulta.filter(
                 investigador_principal=investigador
             )
 
-        proyectos = list(
-            consulta.select_related(
-                "investigador_principal",
-                "organismo"
-            ).distinct().order_by("acronimo")
+    if busqueda:
+        consulta = consulta.filter(
+            Q(acronimo__icontains=busqueda)
+            | Q(nombre__icontains=busqueda)
         )
 
-        # Identificar si es responsable de cada proyecto
-        for proyecto in proyectos:
+    if estado:
+        consulta = consulta.filter(estado=estado)
 
-            proyecto.es_responsable = (
-                proyecto.investigador_principal_id
-                == investigador.id
-            )
+    consulta = (
+        consulta
+        .select_related("investigador_principal", "organismo")
+        .distinct()
+        .order_by(*opciones_orden[orden])
+    )
+
+    valores_estado = (
+        Proyecto.objects.order_by()
+        .values_list("estado", flat=True)
+        .distinct()
+    )
+
+    estados_disponibles = [
+        {
+            "valor": valor,
+            "nombre": Proyecto(estado=valor).get_estado_display()
+        }
+        for valor in valores_estado
+        if valor
+    ]
+
+    total_resultados = consulta.count()
+
+    paginador = Paginator(consulta, por_pagina)
+    pagina = paginador.get_page(request.GET.get("page", 1))
+
+    for proyecto in pagina:
+        proyecto.es_responsable = (
+            investigador is not None
+            and proyecto.investigador_principal_id == investigador.id
+        )
+
+    parametros_paginacion = request.GET.copy()
+    parametros_paginacion.pop("page", None)
 
     return render(
         request,
         "proyectos/mis_proyectos.html",
         {
-            "proyectos": proyectos,
+            "proyectos": pagina,
+            "pagina": pagina,
             "investigador": investigador,
             "solo_responsable": solo_responsable,
+            "busqueda": busqueda,
+            "estado": estado,
+            "estados_disponibles": estados_disponibles,
+            "orden": orden,
+            "por_pagina": por_pagina,
+            "opciones_por_pagina": opciones_por_pagina,
+            "total_resultados": total_resultados,
+            "parametros_paginacion": parametros_paginacion,
         }
     )
-    
 
 # ==========================================
 # ADMINISTRACIÓN DE LÍNEAS DE INVESTIGACIÓN

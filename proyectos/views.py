@@ -19,6 +19,7 @@ from django.contrib import messages
 from django.db.models import F, Q
 from django.db.models.functions import Lower
 from django.core.paginator import Paginator
+from decimal import Decimal
 import json
 from urllib.request import Request, urlopen
 from urllib.error import URLError
@@ -3439,28 +3440,28 @@ def mis_proyectos(request):
 
 @staff_member_required
 def gestion_lineas_investigacion(request):
-
     if request.method == "POST":
-
         formulario = CrearLineaInvestigacionForm(request.POST)
-
         if formulario.is_valid():
             formulario.save()
-
             return redirect("gestion_lineas_investigacion")
-
     else:
         formulario = CrearLineaInvestigacionForm()
 
-    lineas = list(
-        LineaInvestigacion.objects.prefetch_related(
-            "asignacion_set"
-        ).order_by("nombre")
+    lineas = LineaInvestigacion.objects.prefetch_related(
+        "asignacion_set"
     )
 
-    # Calcular el presupuesto utilizado y disponible
-    for linea in lineas:
+    # Filtro por nombre
+    nombre = request.GET.get("linea", "").strip()
+    if nombre:
+        lineas = lineas.filter(nombre__icontains=nombre)
 
+    # Obtener todas las líneas filtradas
+    lineas = list(lineas)
+
+    # Calcular importes y porcentajes
+    for linea in lineas:
         porcentaje_asignado = sum(
             (
                 asignacion.porcentaje
@@ -3477,20 +3478,82 @@ def gestion_lineas_investigacion(request):
 
         linea.porcentaje_asignado = porcentaje_asignado
         linea.importe_asignado = importe_asignado
-
         linea.importe_disponible = (
             linea.presupuesto - importe_asignado
         )
+
+    # Filtro por disponibilidad
+    disponibilidad = request.GET.get("disponibilidad", "")
+
+    if disponibilidad == "disponible":
+        lineas = [
+            linea for linea in lineas
+            if linea.importe_disponible > 0
+        ]
+    elif disponibilidad == "no_disponible":
+        lineas = [
+            linea for linea in lineas
+            if linea.importe_disponible <= 0
+        ]
+
+    # Ordenación
+    orden = request.GET.get("orden", "nombre_asc")
+
+    if orden == "nombre_desc":
+        lineas.sort(key=lambda x: x.nombre.lower(), reverse=True)
+
+    elif orden == "presupuesto_asc":
+        lineas.sort(key=lambda x: x.presupuesto)
+
+    elif orden == "presupuesto_desc":
+        lineas.sort(
+            key=lambda x: x.presupuesto,
+            reverse=True
+        )
+
+    elif orden == "porcentaje_asc":
+        lineas.sort(key=lambda x: x.porcentaje_asignado)
+
+    elif orden == "porcentaje_desc":
+        lineas.sort(
+            key=lambda x: x.porcentaje_asignado,
+            reverse=True
+        )
+
+    else:
+        orden = "nombre_asc"
+        lineas.sort(key=lambda x: x.nombre.lower())
+
+    total_resultados = len(lineas)
+
+    # Paginación
+    por_pagina_opciones = [10, 20, 50]
+
+    try:
+        por_pagina = int(request.GET.get("por_pagina", 10))
+    except (TypeError, ValueError):
+        por_pagina = 10
+
+    if por_pagina not in por_pagina_opciones:
+        por_pagina = 10
+
+    paginador = Paginator(lineas, por_pagina)
+    pagina = paginador.get_page(request.GET.get("pagina"))
 
     return render(
         request,
         "proyectos/gestion_lineas_investigacion.html",
         {
-            "lineas": lineas,
+            "lineas": pagina.object_list,
             "formulario": formulario,
+            "pagina": pagina,
+            "total_resultados": total_resultados,
+            "por_pagina": por_pagina,
+            "por_pagina_opciones": por_pagina_opciones,
+            "orden": orden,
+            "disponibilidad": disponibilidad,
         }
     )
-
 
 # ==========================================
 # VALIDAR PRESUPUESTO DISPONIBLE

@@ -1,247 +1,462 @@
 
-{% extends 'base.html' %}
+{% extends "base.html" %}
 {% load static %}
 
-{% block title %}
-Mis proyectos - Gesproy
-{% endblock %}
+{% block title %}Mis proyectos · Gesproy{% endblock %}
 
 {% block extra_css %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/gestion_usuarios.css' %}">
+<link rel="stylesheet" href="{% static 'css/listado_proyectos.css' %}">
 <link rel="stylesheet" href="{% static 'css/mis_proyectos.css' %}">
 {% endblock %}
 
 {% block content %}
 
-<div class="mis-contenedor">
+<section class="gu-pagina mis-pagina">
 
-    
-<!-- CABECERA -->
-<div class="mis-cabecera">
-
-    <div class="mis-cabecera-titulo">
-        <h1>
-            <i class="bi bi-person-workspace"></i>
-            Mis proyectos
-        </h1>
-
-        <p>
-            Proyectos en los que participas
-            como investigador o responsable.
-        </p>
+    <!-- MIGAS DE PAN -->
+    <div class="gu-migas">
+        <strong>Mis proyectos</strong>
     </div>
 
-    <div class="mis-cabecera-derecha">
+    <!-- CABECERA -->
+    <div class="gu-cabecera">
 
-        {% if solo_responsable %}
-            <a href="{% url 'mis_proyectos' %}"
-               class="mis-filtro-activo">
-                <i class="bi bi-people"></i>
-                Ver todos mis proyectos
-            </a>
-        {% else %}
-            <a href="{% url 'mis_proyectos' %}?solo_responsable=1"
-               class="mis-filtro">
-                <i class="bi bi-person-check"></i>
-                Ver solo los que soy responsable
-            </a>
+        <div>
+            <span class="gu-eyebrow">
+                <i class="bi bi-person-workspace"></i>
+                PROYECTOS
+            </span>
+
+            <h1>Mis proyectos</h1>
+
+            <p>
+                Proyectos en los que participas como investigador o responsable.
+            </p>
+        </div>
+
+        <div class="investigadores-cabecera-derecha">
+
+            <span class="listado-total">
+                {{ total_resultados }} resultados
+            </span>
+
+            <button type="button"
+                    class="listado-boton-filtros"
+                    id="toggle-filtros-proyectos"
+                    aria-expanded="{% if busqueda or estado %}true{% else %}false{% endif %}">
+                <i class="bi bi-funnel"></i>
+                Filtros
+            </button>
+
+            {% if solo_responsable %}
+                <a href="{% url 'mis_proyectos' %}"
+                   class="mis-filtro-activo">
+                    <i class="bi bi-people"></i>
+                    Ver todos mis proyectos
+                </a>
+            {% else %}
+                <a href="{% url 'mis_proyectos' %}?solo_responsable=1"
+                   class="mis-filtro">
+                    <i class="bi bi-person-check"></i>
+                    Solo mis proyectos como responsable
+                </a>
+            {% endif %}
+
+        </div>
+
+    </div>
+
+    <!-- TARJETA -->
+    <div class="gu-tarjeta">
+
+        <!-- FILTROS -->
+        <section class="listado-panel-filtros"
+                 id="panel-filtros-proyectos"
+                 {% if not busqueda and not estado %}hidden{% endif %}>
+
+            <form method="get" class="listado-formulario">
+
+                {% if solo_responsable %}
+                    <input type="hidden"
+                           name="solo_responsable"
+                           value="1">
+                {% endif %}
+
+                <div class="listado-campo listado-campo-busqueda">
+
+                    <label for="filtro-proyecto">
+                        Buscar proyecto
+                    </label>
+
+                    <div class="listado-input-icono">
+                        <i class="bi bi-search"></i>
+
+                        <input type="search"
+                               id="filtro-proyecto"
+                               name="q"
+                               value="{{ busqueda }}"
+                               placeholder="Buscar por acrónimo o nombre">
+                    </div>
+
+                </div>
+
+                <div class="listado-campo">
+
+                    <label for="filtro-estado">
+                        Estado
+                    </label>
+
+                    <select id="filtro-estado" name="estado">
+
+                        <option value="">Todos los estados</option>
+
+                        {% for item in estados_disponibles %}
+                            <option value="{{ item.valor }}"
+                                {% if estado == item.valor %}selected{% endif %}>
+                                {{ item.nombre }}
+                            </option>
+                        {% endfor %}
+
+                    </select>
+
+                </div>
+
+                <div class="listado-acciones-filtro">
+
+                    <button type="submit" class="listado-boton-buscar">
+                        <i class="bi bi-search"></i>
+                        Buscar
+                    </button>
+
+                    <a href="{% url 'mis_proyectos' %}{% if solo_responsable %}?solo_responsable=1{% endif %}"
+                       class="listado-boton-limpiar">
+                        <i class="bi bi-x-circle"></i>
+                        Limpiar
+                    </a>
+
+                </div>
+
+            </form>
+
+        </section>
+
+        <!-- CONTROLES DE TABLA -->
+        <div class="listado-controles-tabla">
+
+            <!-- ORDENACIÓN -->
+            <div class="listado-selector-pagina">
+
+                <form method="get">
+
+                    {% if solo_responsable %}
+                        <input type="hidden"
+                               name="solo_responsable"
+                               value="1">
+                    {% endif %}
+
+                    <input type="hidden" name="q" value="{{ busqueda }}">
+                    <input type="hidden" name="estado" value="{{ estado }}">
+                    <input type="hidden" name="por_pagina" value="{{ por_pagina }}">
+
+                    <label for="orden-proyectos">
+                        Ordenar por:
+                    </label>
+
+                    <select id="orden-proyectos"
+                            name="orden"
+                            onchange="this.form.submit()">
+
+                        <option value="acronimo_asc"
+                            {% if orden == "acronimo_asc" %}selected{% endif %}>
+                            Acrónimo: A-Z
+                        </option>
+
+                        <option value="acronimo_desc"
+                            {% if orden == "acronimo_desc" %}selected{% endif %}>
+                            Acrónimo: Z-A
+                        </option>
+
+                        <option value="nombre_asc"
+                            {% if orden == "nombre_asc" %}selected{% endif %}>
+                            Nombre: A-Z
+                        </option>
+
+                        <option value="nombre_desc"
+                            {% if orden == "nombre_desc" %}selected{% endif %}>
+                            Nombre: Z-A
+                        </option>
+
+                        <option value="estado_asc"
+                            {% if orden == "estado_asc" %}selected{% endif %}>
+                            Estado: A-Z
+                        </option>
+
+                        <option value="estado_desc"
+                            {% if orden == "estado_desc" %}selected{% endif %}>
+                            Estado: Z-A
+                        </option>
+
+                    </select>
+
+                </form>
+
+            </div>
+
+            <!-- RESULTADOS POR PÁGINA -->
+            <div class="listado-selector-pagina">
+
+                <form method="get">
+
+                    {% if solo_responsable %}
+                        <input type="hidden"
+                               name="solo_responsable"
+                               value="1">
+                    {% endif %}
+
+                    <input type="hidden" name="q" value="{{ busqueda }}">
+                    <input type="hidden" name="estado" value="{{ estado }}">
+                    <input type="hidden" name="orden" value="{{ orden }}">
+
+                    <label for="por-pagina-proyectos">
+                        Mostrar:
+                    </label>
+
+                    <select id="por-pagina-proyectos"
+                            name="por_pagina"
+                            onchange="this.form.submit()">
+
+                        {% for cantidad in opciones_por_pagina %}
+                            <option value="{{ cantidad }}"
+                                {% if por_pagina == cantidad %}selected{% endif %}>
+                                {{ cantidad }}
+                            </option>
+                        {% endfor %}
+
+                    </select>
+
+                </form>
+
+            </div>
+
+        </div>
+
+        <!-- TABLA -->
+        <div class="gu-tabla-desplazable">
+
+            <table class="gu-tabla mis-tabla">
+
+                <thead>
+                    <tr>
+                        <th>Acrónimo del proyecto</th>
+                        <th>Nombre del proyecto</th>
+                        <th>Estado</th>
+                        <th>Opciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for proyecto in pagina %}
+
+                        <tr>
+
+                            <!-- ACRÓNIMO -->
+                            <td>
+
+                                <a href="{% url 'detalle_proyecto' proyecto.id %}"
+                                   class="mis-acronimo">
+                                    {{ proyecto.acronimo }}
+                                </a>
+
+                                {% if proyecto.es_responsable %}
+                                    <span class="mis-responsable">
+                                        Responsable
+                                    </span>
+                                {% endif %}
+
+                            </td>
+
+                            <!-- NOMBRE -->
+                            <td>
+                                {{ proyecto.nombre }}
+                            </td>
+
+                            <!-- ESTADO -->
+                            <td>
+
+                                <span class="mis-estado mis-estado-{{ proyecto.estado|lower }}">
+                                    {{ proyecto.get_estado_display }}
+                                </span>
+
+                            </td>
+
+                            <!-- OPCIONES -->
+                            <td class="mis-opciones">
+
+                                {% if proyecto.estado == "DEFINICION" %}
+
+                                    <a href="{% url 'editar_proyecto_definicion' proyecto.id %}"
+                                       class="boton-icono editar"
+                                       title="Editar proyecto">
+                                        <i class="bi bi-pencil-square"></i>
+                                    </a>
+
+                                    <a href="{% url 'solicitar_proyecto' proyecto.id %}"
+                                       class="boton-icono solicitado"
+                                       title="Cambiar a solicitado">
+                                        <i class="bi bi-send"></i>
+                                    </a>
+
+                                    <a href="{% url 'finalizar_proyecto_definicion' proyecto.id %}"
+                                       class="boton-icono finalizado"
+                                       title="Cambiar a finalizado">
+                                        <i class="bi bi-check-circle"></i>
+                                    </a>
+
+                                {% elif proyecto.estado == "SOLICITADO" %}
+
+                                    <a href="{% url 'editar_proyecto_solicitado' proyecto.id %}"
+                                       class="boton-icono editar"
+                                       title="Editar proyecto">
+                                        <i class="bi bi-pencil-square"></i>
+                                    </a>
+
+                                    <a href="{% url 'negociar_proyecto' proyecto.id %}"
+                                       class="boton-icono negociacion"
+                                       title="Cambiar a negociación">
+                                        <i class="bi bi-chat-dots"></i>
+                                    </a>
+
+                                    <a href="{% url 'pasar_proyecto_a_proceso' proyecto.id %}"
+                                       class="boton-icono proceso"
+                                       title="Cambiar a proceso">
+                                        <i class="bi bi-play-circle"></i>
+                                    </a>
+
+                                    <a href="{% url 'denegar_proyecto' proyecto.id %}"
+                                       class="boton-icono denegado"
+                                       title="Denegar proyecto">
+                                        <i class="bi bi-x-circle"></i>
+                                    </a>
+
+                                {% elif proyecto.estado == "NEGOCIACION" %}
+
+                                    <a href="{% url 'editar_proyecto_negociacion' proyecto.id %}"
+                                       class="boton-icono editar"
+                                       title="Editar proyecto">
+                                        <i class="bi bi-pencil-square"></i>
+                                    </a>
+
+                                    <a href="{% url 'pasar_negociacion_a_proceso' proyecto.id %}"
+                                       class="boton-icono proceso"
+                                       title="Cambiar a proceso">
+                                        <i class="bi bi-play-circle"></i>
+                                    </a>
+
+                                    <a href="{% url 'denegar_proyecto_negociacion' proyecto.id %}"
+                                       class="boton-icono denegado"
+                                       title="Denegar proyecto">
+                                        <i class="bi bi-x-circle"></i>
+                                    </a>
+
+                                {% else %}
+
+                                    <a href="{% url 'detalle_proyecto' proyecto.id %}"
+                                       class="boton-icono editar"
+                                       title="Consultar proyecto">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+
+                                {% endif %}
+
+                            </td>
+
+                        </tr>
+
+                    {% empty %}
+
+                        <tr>
+                            <td colspan="4" class="gu-vacio">
+
+                                {% if busqueda or estado %}
+                                    No se han encontrado proyectos con esos criterios.
+                                {% elif solo_responsable %}
+                                    No tienes proyectos asignados como responsable.
+                                {% else %}
+                                    No tienes proyectos asociados.
+                                {% endif %}
+
+                            </td>
+                        </tr>
+
+                    {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+        <!-- PAGINACIÓN -->
+        {% if pagina.paginator.num_pages > 1 %}
+
+            <div class="gu-paginacion">
+
+                <span>
+                    Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+                    · {{ total_resultados }} resultados
+                </span>
+
+                <div>
+
+                    {% if pagina.has_previous %}
+                        <a href="?{{ parametros_paginacion.urlencode }}&amp;page={{ pagina.previous_page_number }}">
+                            <i class="bi bi-chevron-left"></i>
+                            Anterior
+                        </a>
+                    {% endif %}
+
+                    {% if pagina.has_next %}
+                        <a href="?{{ parametros_paginacion.urlencode }}&amp;page={{ pagina.next_page_number }}">
+                            Siguiente
+                            <i class="bi bi-chevron-right"></i>
+                        </a>
+                    {% endif %}
+
+                </div>
+
+            </div>
+
         {% endif %}
 
-        <span class="mis-contador">
-            {{ proyectos|length }} proyectos
-        </span>
-
     </div>
 
-</div>
+</section>
 
+<script>
+document.addEventListener("DOMContentLoaded", function () {
 
-    <!-- TABLA -->
-    <div class="mis-tabla-contenedor">
+    const botonFiltros = document.getElementById("toggle-filtros-proyectos");
+    const panelFiltros = document.getElementById("panel-filtros-proyectos");
 
-        <table class="mis-tabla">
+    if (botonFiltros && panelFiltros) {
 
-            <thead>
-                <tr>
-                    <th>Acrónimo del proyecto</th>
-                    <th>Nombre del proyecto</th>
-                    <th>Estado</th>
-                    <th>Opciones</th>
-                </tr>
-            </thead>
+        botonFiltros.addEventListener("click", function () {
 
-            <tbody>
+            panelFiltros.hidden = !panelFiltros.hidden;
 
-                {% for proyecto in proyectos %}
+            botonFiltros.setAttribute(
+                "aria-expanded",
+                panelFiltros.hidden ? "false" : "true"
+            );
 
-                <tr>
+        });
 
-                    <!-- ACRÓNIMO -->
-                    <td>
-                        <a href="{% url 'detalle_proyecto' proyecto.id %}"
-                           class="mis-acronimo">
+    }
 
-                            {{ proyecto.acronimo }}
-
-                        </a>
-
-                        {% if proyecto.es_responsable %}
-                            <span class="mis-responsable">
-                                Responsable
-                            </span>
-                        {% endif %}
-                    </td>
-
-                    <!-- NOMBRE -->
-                    <td>
-                        {{ proyecto.nombre }}
-                    </td>
-
-                    <!-- ESTADO -->
-                    <td>
-                        <span class="mis-estado mis-estado-{{ proyecto.estado|lower }}">
-                            {{ proyecto.get_estado_display }}
-                        </span>
-                    </td>
-
-                    <!-- OPCIONES -->
-                    <td class="mis-opciones">
-
-                        {% if proyecto.estado == "DEFINICION" %}
-
-                            <!-- EDITAR -->
-                            <a href="{% url 'editar_proyecto_definicion' proyecto.id %}"
-                               class="boton-icono editar"
-                               title="Editar proyecto">
-
-                                <i class="bi bi-pencil-square"></i>
-
-                            </a>
-
-                            <!-- PASAR A SOLICITADO -->
-                            <a href="{% url 'solicitar_proyecto' proyecto.id %}"
-                               class="boton-icono solicitado"
-                               title="Cambiar a solicitado">
-
-                                <i class="bi bi-send"></i>
-
-                            </a>
-
-                            <!-- PASAR A FINALIZADO -->
-                            <a href="{% url 'finalizar_proyecto_definicion' proyecto.id %}"
-                               class="boton-icono finalizado"
-                               title="Cambiar a finalizado">
-
-                                <i class="bi bi-check-circle"></i>
-
-                            </a>
-
-                        {% elif proyecto.estado == "SOLICITADO" %}
-
-                            <!-- EDITAR -->
-                            <a href="{% url 'editar_proyecto_solicitado' proyecto.id %}"
-                               class="boton-icono editar"
-                               title="Editar proyecto">
-
-                                <i class="bi bi-pencil-square"></i>
-
-                            </a>
-
-                            <!-- NEGOCIAR -->
-                            <a href="{% url 'negociar_proyecto' proyecto.id %}"
-                               class="boton-icono negociacion"
-                               title="Cambiar a negociación">
-
-                                <i class="bi bi-chat-dots"></i>
-
-                            </a>
-
-                            <!-- PASAR A PROCESO -->
-                            <a href="{% url 'pasar_proyecto_a_proceso' proyecto.id %}"
-                               class="boton-icono proceso"
-                               title="Cambiar a proceso">
-
-                                <i class="bi bi-play-circle"></i>
-
-                            </a>
-
-                            <!-- DENEGAR -->
-                            <a href="{% url 'denegar_proyecto' proyecto.id %}"
-                               class="boton-icono denegado"
-                               title="Denegar proyecto">
-
-                                <i class="bi bi-x-circle"></i>
-
-                            </a>
-
-                        {% elif proyecto.estado == "NEGOCIACION" %}
-
-                            <!-- EDITAR -->
-                            <a href="{% url 'editar_proyecto_negociacion' proyecto.id %}"
-                               class="boton-icono editar"
-                               title="Editar proyecto">
-
-                                <i class="bi bi-pencil-square"></i>
-
-                            </a>
-
-                            <!-- PASAR A PROCESO -->
-                            <a href="{% url 'pasar_negociacion_a_proceso' proyecto.id %}"
-                               class="boton-icono proceso"
-                               title="Cambiar a proceso">
-
-                                <i class="bi bi-play-circle"></i>
-
-                            </a>
-
-                            <!-- DENEGAR -->
-                            <a href="{% url 'denegar_proyecto_negociacion' proyecto.id %}"
-                               class="boton-icono denegado"
-                               title="Denegar proyecto">
-
-                                <i class="bi bi-x-circle"></i>
-
-                            </a>
-
-                        {% else %}
-
-                            <!-- CONSULTAR PROYECTO -->
-                            <a href="{% url 'detalle_proyecto' proyecto.id %}"
-                               class="boton-icono editar"
-                               title="Consultar proyecto">
-
-                                <i class="bi bi-eye"></i>
-
-                            </a>
-
-                        {% endif %}
-
-                    </td>
-
-                </tr>
-
-                {% empty %}
-
-                <tr>
-                    <td colspan="4" class="mis-vacio">
-
-                        {% if solo_responsable %}
-                            No tienes proyectos asignados
-                            como responsable.
-                        {% else %}
-                            No tienes proyectos asociados.
-                        {% endif %}
-
-                    </td>
-                </tr>
-
-                {% endfor %}
-
-            </tbody>
-
-        </table>
-
-    </div>
-
-</div>
+});
+</script>
 
 {% endblock %}

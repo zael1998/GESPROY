@@ -92,9 +92,11 @@ def _search_uid_dn(username: str) -> str | None:
         # atributos es vacío. Pedir un atributo que sabemos que existe (es el
         # mismo por el que filtramos) evita apoyarse en ese detalle interno y
         # además hace legible el log de arriba.
-        if not conn.search(
+        ok = conn.search(
             settings.LDAP_BASE_DN, f"(uid={escaped_username})", attributes=["uid"]
-        ):
+        )
+        logger.warning("%s %s", ok, conn.result.get("result"))
+        if not ok and conn.result.get("result") != 0:
             logger.warning(
                 "LDAP: la búsqueda de uid=%s bajo %s falló: %s",
                 escaped_username,

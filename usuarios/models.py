@@ -65,6 +65,12 @@ class Usuario(AbstractUser):
     
     roles = models.ManyToManyField(Rol, related_name="usuarios", blank=True)
 
+    """is_ldap = models.BooleanField(
+        default=False,
+        null=True,
+        blank=True,
+    )"""
+
     def tiene_rol(self, codigo: str) -> bool:
         return self.roles.filter(code=codigo).exists()
 

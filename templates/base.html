@@ -42,7 +42,9 @@
                     {% if request.rol_activo %}
                         {% if request.roles_usuario|length > 1 %}
                             <form method="post" action="{% url 'cambiar_rol_activo' %}" class="cuenta-selector-rol-form">
+                                
                                 {% csrf_token %}
+                                <input type="hidden" name="next" value="{{request.get_full_path}}">
                                 <label for="selector-rol-activo" class="cuenta-fecha-actual" style="gap: 0.35rem; cursor: pointer;">
                                     <i class="bi bi-person-badge" aria-hidden="true"></i>
                                     <select id="selector-rol-activo"

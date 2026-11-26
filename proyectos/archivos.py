@@ -139,7 +139,16 @@ def _permisos(usuario, proyecto):
     es_admin_o_gerente = usuario.is_superuser or usuario.tiene_algun_rol(["ADMIN", "GERENTE"])
     es_administrativo = usuario.tiene_rol("ADMINISTRATIVO")
     inv = _investigador(usuario)
-    principal = bool(inv and proyecto.investigador_principal_id == inv.pk)
+    principal = bool(
+        inv and (
+            proyecto.investigador_principal_id == inv.pk
+            or Dedicacion.objects.filter(
+                proyecto=proyecto,
+                investigador=inv,
+                es_ip_interino=True,
+            ).exists()
+        )
+    )
     asociado = bool(inv and Dedicacion.objects.filter(proyecto=proyecto, investigador=inv).exists())
     participante = principal or asociado
 

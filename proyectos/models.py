@@ -14,18 +14,39 @@ class NivelConfidencialidad(models.TextChoices):
 
     
     
-def puede_ver_nivel(usuario, nivel: str, es_participante_proyecto: bool = False) -> bool:
+def puede_ver_nivel(
+    usuario,
+    nivel: str,
+    es_participante_proyecto: bool = False,
+    rol_activo=None,
+    es_ip_proyecto: bool = False,
+) -> bool:
     if not usuario or not usuario.is_authenticated:
+        return False
+
+    codigo_activo = (
+        rol_activo
+        if isinstance(rol_activo, str)
+        else getattr(rol_activo, "code", None)
+    )
+
+    if codigo_activo:
+        if codigo_activo in ("ADMIN", "GERENTE"):
+            return True
+        if nivel in (NivelConfidencialidad.PUBLICO, NivelConfidencialidad.CESGA):
+            return True
+        if nivel == NivelConfidencialidad.CONFIDENCIAL:
+            return codigo_activo == "ADMINISTRATIVO" or es_ip_proyecto
         return False
 
     if usuario.is_superuser or usuario.tiene_algun_rol(["ADMIN", "GERENTE"]):
         return True
 
-    if nivel in (NivelConfidencialidad.PUBLICO, NivelConfidencialidad.CESGA ):
+    if nivel in (NivelConfidencialidad.PUBLICO, NivelConfidencialidad.CESGA):
         return True
 
     if nivel == NivelConfidencialidad.CONFIDENCIAL:
-        return es_participante_proyecto or usuario.tiene_rol("ADMINISTRATIVO")
+        return usuario.tiene_rol("ADMINISTRATIVO") or es_ip_proyecto
 
     return False
 
@@ -473,6 +494,11 @@ class Dedicacion(models.Model):
     es_firmante = models.BooleanField(
         default=False,
         verbose_name="Es firmante"
+    )
+
+    es_ip_interino = models.BooleanField(
+        default=False,
+        verbose_name="IP interino"
     )
 
     class Meta:

@@ -36,6 +36,8 @@ from .models import (
     Asignacion,
     DenegacionProyecto,
     Festivo,
+    NivelConfidencialidad,
+    puede_ver_nivel
     )
 from .forms import (
     ProyectoForm,
@@ -63,6 +65,13 @@ from .forms import (
     FestivoForm
 )
 
+from usuarios.permisos import(
+    rol_activo_requerido,
+    rol_activo_codigo,
+    es_rol_activo,
+    denegar_rol_activo
+)
+
 
 
 # LISTA DE TODOS LOS PROYECTOS
@@ -86,90 +95,104 @@ def inicio(request):
 # PERMISOS Y VISIBILIDAD DE PROYECTOS
 # ==========================================
 
-def proyectos_visibles_para(usuario, consulta):
-    """El listado, la búsqueda y el detalle aplican la misma regla de acceso."""
-    if usuario.is_staff:
+def proyectos_visibles_para(request, consulta):
+    """Filtra proyectos según el rol activo y el nivel de confidencialidad."""
+    usuario = request.user
+    codigo = rol_activo_codigo(request)
+
+    if codigo in ("ADMIN", "GERENTE"):
         return consulta
 
-    filtro = Q(estado__in=("PROCESO", "FINALIZADO"))
+    if codigo == "ADMINISTRATIVO":
+        return consulta.exclude(confidencialidad=NivelConfidencialidad.RESTRINGIDO)
+
     investigador_id = Investigador.objects.filter(
         usuario=usuario
     ).values_list("pk", flat=True).first()
+
+    # VISOR ve proyectos públicos y solo CESGA en modo lectura
+    if codigo == "VISOR":
+        return consulta.filter(
+            confidencialidad__in=(NivelConfidencialidad.PUBLICO, NivelConfidencialidad.CESGA)
+        )
+
+    # INVESTIGADOR (rol por defecto):
+    # - Públicos / Solo CESGA en PROCESO o FINALIZADO
+    # - Cualquier proyecto en el que participe o sea IP (salvo RESTRINGIDO)
+    filtro = Q(
+        estado__in=("PROCESO", "FINALIZADO"),
+        confidencialidad__in=(NivelConfidencialidad.PUBLICO, NivelConfidencialidad.CESGA),
+    )
     if investigador_id is not None:
         proyectos_asociados = Dedicacion.objects.filter(
             investigador_id=investigador_id
         ).values("proyecto_id")
         filtro |= Q(investigador_principal_id=investigador_id)
         filtro |= Q(pk__in=proyectos_asociados)
-    return consulta.filter(filtro).distinct()
+
+    return (
+        consulta.filter(filtro)
+        .exclude(confidencialidad=NivelConfidencialidad.RESTRINGIDO)
+        .distinct()
+    )
 
 
 def comprobar_permiso_edicion(request, proyecto):
-    """Comprueba permisos de modificación, independientemente de la interfaz."""
-    usuario = request.user
-    if usuario.is_staff:
+    """Comprueba permisos de modificación según el rol activo."""
+    codigo = rol_activo_codigo(request)
+
+    if codigo in ("VISOR", "ADMINISTRATIVO"):
+        raise PermissionDenied("Tu rol activo no permite modificar datos del proyecto.")
+
+    if codigo in ("ADMIN", "GERENTE"):
         return
+
     investigador_id = Investigador.objects.filter(
-        usuario=usuario
+        usuario=request.user
     ).values_list("pk", flat=True).first()
     if investigador_id is None:
         raise PermissionDenied("No tienes permisos de edición sobre este proyecto.")
 
     if proyecto.estado in ("DEFINICION", "SOLICITADO", "NEGOCIACION"):
-        asociado = (proyecto.investigador_principal_id == investigador_id
-                    or Dedicacion.objects.filter(
-                        proyecto=proyecto, investigador_id=investigador_id
-                    ).exists())
+        asociado = (
+            proyecto.investigador_principal_id == investigador_id
+            or Dedicacion.objects.filter(
+                proyecto=proyecto, investigador_id=investigador_id
+            ).exists()
+        )
         if asociado:
             return
     elif proyecto.estado in ("PROCESO", "FINALIZADO"):
-        if proyecto.investigador_principal_id == investigador_id:
+        if es_ip_proyecto(request.user, proyecto):
             return
+
     raise PermissionDenied("No tienes permisos de edición sobre este proyecto.")
 
 
-# ==========================================
-# PERMISOS PARA EDITAR COMENTARIOS
-# ==========================================
-
-def puede_editar_comentario_proyecto(usuario, proyecto):
-
+def puede_editar_comentario_proyecto(request, proyecto):
+    usuario = request.user
     if not usuario.is_authenticated:
         return False
 
-    # Los proyectos finalizados y denegados
-    # solamente permiten consultar el comentario.
-    estados_editables = (
-        "DEFINICION",
-        "SOLICITADO",
-        "NEGOCIACION",
-        "PROCESO",
-    )
+    codigo = rol_activo_codigo(request)
+    if codigo in ("VISOR", "ADMINISTRATIVO"):
+        return False
 
+    estados_editables = ("DEFINICION", "SOLICITADO", "NEGOCIACION", "PROCESO")
     if proyecto.estado not in estados_editables:
         return False
 
-    if usuario.is_staff:
+    if codigo in ("ADMIN", "GERENTE"):
         return True
 
-    investigador = Investigador.objects.filter(
-        usuario=usuario
-    ).first()
-
+    investigador = Investigador.objects.filter(usuario=usuario).first()
     if investigador is None:
         return False
 
-    # El investigador principal puede editar.
-    if proyecto.investigador_principal_id == investigador.pk:
+    if es_ip_proyecto(usuario, proyecto):
         return True
 
-    # En las etapas iniciales pueden editar
-    # también los investigadores asociados.
-    if proyecto.estado in (
-        "DEFINICION",
-        "SOLICITADO",
-        "NEGOCIACION",
-    ):
+    if proyecto.estado in ("DEFINICION", "SOLICITADO", "NEGOCIACION"):
         return Dedicacion.objects.filter(
             proyecto=proyecto,
             investigador=investigador,
@@ -177,12 +200,37 @@ def puede_editar_comentario_proyecto(usuario, proyecto):
 
     return False
 
+def es_ip_titular(usuario, proyecto) -> bool:
+    inv = Investigador.objects.filter(usuario=usuario).first()
+    return bool(inv and proyecto.investigador_principal_id == inv.pk)
+
+
+def es_ip_proyecto(usuario, proyecto) -> bool:
+    """True tanto para el IP titular como para un IP interino de ese proyecto."""
+    inv = Investigador.objects.filter(usuario=usuario).first()
+    if not inv:
+        return False
+    if proyecto.investigador_principal_id == inv.pk:
+        return True
+    return Dedicacion.objects.filter(
+        proyecto=proyecto,
+        investigador=inv,
+        es_ip_interino=True,
+    ).exists()
+
+
+def puede_gestionar_ip_interino(request, proyecto) -> bool:
+    """Solo ADMIN, GERENTE o el IP titular pueden dar o quitar permisos de IP interino."""
+    if rol_activo_codigo(request) in ("ADMIN", "GERENTE"):
+        return True
+    return es_ip_titular(request.user, proyecto)
+
 
 
 @login_required
 def lista_proyectos(request):
     proyectos = Proyecto.objects.all()
-    proyectos = proyectos_visibles_para(request.user, proyectos)
+    proyectos = proyectos_visibles_para(request, proyectos)
 
     return render(
         request,
@@ -196,7 +244,7 @@ def lista_proyectos(request):
 @login_required
 def proyectos_solicitados(request):
     proyectos = Proyecto.objects.filter(estado="SOLICITADO")
-    proyectos = proyectos_visibles_para(request.user, proyectos)
+    proyectos = proyectos_visibles_para(request, proyectos)
 
     return render(
         request,
@@ -210,7 +258,7 @@ def proyectos_solicitados(request):
 @login_required
 def proyectos_en_negociacion(request):
     proyectos = Proyecto.objects.filter(estado="NEGOCIACION")
-    proyectos = proyectos_visibles_para(request.user, proyectos)
+    proyectos = proyectos_visibles_para(request, proyectos)
 
     return render(
         request,
@@ -224,7 +272,7 @@ def proyectos_en_negociacion(request):
 @login_required
 def proyectos_en_proceso(request):
     proyectos = Proyecto.objects.filter(estado="PROCESO")
-    proyectos = proyectos_visibles_para(request.user, proyectos)
+    proyectos = proyectos_visibles_para(request, proyectos)
     hoy = timezone.localdate()
 
     for proyecto in proyectos:
@@ -287,7 +335,7 @@ def proyectos_en_proceso(request):
 @login_required
 def proyectos_finalizados(request):
     proyectos = Proyecto.objects.filter(estado="FINALIZADO")
-    proyectos = proyectos_visibles_para(request.user, proyectos)
+    proyectos = proyectos_visibles_para(request, proyectos)
 
     return render(
         request,
@@ -301,7 +349,7 @@ def proyectos_finalizados(request):
 @login_required
 def proyectos_denegados(request):
     proyectos = Proyecto.objects.filter(estado="DENEGADO")
-    proyectos = proyectos_visibles_para(request.user, proyectos)
+    proyectos = proyectos_visibles_para(request, proyectos)
 
     return render(
         request,
@@ -315,7 +363,7 @@ def proyectos_denegados(request):
 @login_required
 def proyectos_en_definicion(request):
     proyectos = Proyecto.objects.filter(estado="DEFINICION")
-    proyectos = proyectos_visibles_para(request.user, proyectos)
+    proyectos = proyectos_visibles_para(request, proyectos)
 
     return render(
         request,
@@ -353,19 +401,34 @@ def detalle_proyecto(request, id):
     # PERMISOS DE CONSULTA
     # --------------------------------------
 
+    codigo_rol = rol_activo_codigo(request)
+    es_admin_o_gerente = codigo_rol in ("ADMIN", "GERENTE")
+    es_administrativo = codigo_rol == "ADMINISTRATIVO"
+    es_visor = codigo_rol == "VISOR"
+
     investigador_actual = Investigador.objects.filter(
         usuario=request.user
     ).first()
 
-    asociado = False
+    es_ip = es_ip_proyecto(request.user, proyecto)
 
-    if investigador_actual is not None:
-        asociado = (
-            proyecto.investigador_principal_id == investigador_actual.id
-            or Dedicacion.objects.filter(
-                proyecto=proyecto,
-                investigador=investigador_actual
-            ).exists()
+    asociado = es_ip or bool(
+        investigador_actual is not None
+        and Dedicacion.objects.filter(
+            proyecto=proyecto,
+            investigador=investigador_actual
+        ).exists()
+    )
+
+    if not puede_ver_nivel(
+        request.user,
+        proyecto.confidencialidad,
+        es_participante_proyecto=asociado,
+        rol_activo=getattr(request, "rol_activo", None),
+        es_ip_proyecto=es_ip,
+    ):
+        raise PermissionDenied(
+            "No tienes permiso para consultar este proyecto."
         )
 
     es_publico_interno = proyecto.estado in (
@@ -374,7 +437,9 @@ def detalle_proyecto(request, id):
     )
 
     if not (
-        request.user.is_staff
+        es_admin_o_gerente
+        or es_administrativo
+        or es_visor
         or asociado
         or es_publico_interno
     ):
@@ -419,14 +484,9 @@ def detalle_proyecto(request, id):
 
     puede_gestionar_tareas = (
         proyecto.estado == "PROCESO"
-        and (
-            request.user.is_staff
-            or (
-                investigador_actual is not None
-                and proyecto.investigador_principal_id
-                == investigador_actual.pk
-            )
-        )
+        and not es_visor
+        and not es_administrativo
+        and (es_admin_o_gerente or es_ip)
     )
 
     # --------------------------------------
@@ -435,6 +495,8 @@ def detalle_proyecto(request, id):
 
     puede_imputar_horas = (
         proyecto.estado == "PROCESO"
+        and not es_visor
+        and not es_administrativo
         and investigador_actual is not None
         and asociado
     )
@@ -849,22 +911,18 @@ def detalle_proyecto(request, id):
     # PERMISOS DE EDICIÓN
     # --------------------------------------
 
-    puede_editar = request.user.is_staff
+    puede_editar = es_admin_o_gerente
 
     puede_editar_comentario = puede_editar_comentario_proyecto(
-        request.user, proyecto
+        request, proyecto
     )
 
     puede_gestionar_investigadores = (
         proyecto.estado == "PROCESO"
-        and (
-            request.user.is_staff
-            or (
-                investigador_actual is not None
-                and proyecto.investigador_principal_id
-                == investigador_actual.pk
-            )
-        )
+        and not es_visor
+        and not es_administrativo
+        and (es_admin_o_gerente or es_ip) 
+        
     )
 
     # --------------------------------------
@@ -900,27 +958,25 @@ def detalle_proyecto(request, id):
             "fecha_hasta": fecha_hasta,
             "puede_imputar_horas": puede_imputar_horas,
             "puede_gestionar_investigadores": puede_gestionar_investigadores,
-            # Facturación: administradores y responsable en proceso/finalizado.
+            # Facturación: dirección, administración, técnicos e IP en proceso/finalizado.
             "puede_ver_facturas": (
                 request.user.is_authenticated
                 and request.user.is_active
                 and proyecto.estado in ("PROCESO", "FINALIZADO")
                 and (
-                    request.user.is_staff
-                    or request.user.is_superuser
-                    or (
-                        investigador_actual is not None
-                        and proyecto.investigador_principal_id == investigador_actual.pk
-                    )
+                    es_admin_o_gerente
+                    or es_administrativo
+                    or es_ip
                 )
             ),
-            # Archivos: se conserva el permiso del gestor documental.
+            # Archivos: dirección, administración, visor, participantes o investigadores en proceso/finalizado.
             "puede_ver_archivos": (
                 request.user.is_authenticated
                 and request.user.is_active
                 and (
-                    request.user.is_staff
-                    or request.user.is_superuser
+                    es_admin_o_gerente
+                    or es_administrativo
+                    or es_visor
                     or asociado
                     or (
                         investigador_actual is not None
@@ -945,7 +1001,7 @@ def editar_comentario_proyecto(request, id):
     )
 
     if not puede_editar_comentario_proyecto(
-        request.user,
+        request,
         proyecto,
     ):
         raise PermissionDenied(
@@ -989,7 +1045,7 @@ def editar_comentario_proyecto(request, id):
     )
 
 # ==========================================
-# GESTIÓN DE INVESTIGADORES EN PROYECTOS
+# GESTION DE INVESTIGADORES EN PROYECTOS
 # ==========================================
 
 class DedicacionProyectoForm(forms.ModelForm):
@@ -997,7 +1053,7 @@ class DedicacionProyectoForm(forms.ModelForm):
 
     class Meta:
         model = Dedicacion
-        fields = ["investigador", "porcentaje", "fecha_inicio", "fecha_fin", "validador", "es_firmante"]
+        fields = ["investigador", "porcentaje", "fecha_inicio", "fecha_fin", "validador", "es_firmante", "es_ip_interino"]
         widgets = {
             "investigador": forms.Select(attrs={"class": "ficha-input"}),
             "porcentaje": forms.NumberInput(attrs={
@@ -1048,7 +1104,7 @@ class DedicacionProyectoForm(forms.ModelForm):
                 usuario__is_active=True,
                 usuario__is_staff=False,
             ).exclude(
-                usuario__rol="ADMIN",
+                usuario__roles__code="ADMIN",
             )
             .select_related("usuario")
             .order_by("usuario__last_name", "usuario__first_name", "pk")
@@ -1063,6 +1119,9 @@ class DedicacionProyectoForm(forms.ModelForm):
         self.fields["fecha_fin"].label = "Fecha de fin (opcional)"
         self.fields["validador"].label = "Validador (opcional)"
         self.fields["es_firmante"].label = "Firmante de la propuesta"
+        self.fields["es_ip_interino"].label = "IP interino del proyecto"
+        if not puede_asignar_ip:
+            self.fields["es_ip_interino"].disabled = True
 
     def clean_investigador(self):
         investigador = self.cleaned_data["investigador"]
@@ -1134,12 +1193,12 @@ def comprobar_permiso_investigadores(request, proyecto):
         usuario=request.user
     ).first()
 
-    es_administrador = request.user.is_staff
+    codigo = rol_activo_codigo(request)
+    if codigo in ("VISOR", "ADMINISTRATIVO"):
+        raise PermissionDenied("Tu rol activo no puede gestionar el equipo de proyecto")
+    es_admistrador = codigo in ("ADMIN", "GERENTE")
 
-    es_investigador_principal = (
-        investigador is not None
-        and proyecto.investigador_principal_id == investigador.pk
-    )
+    es_investigador_principal = es_ip_proyecto(request.user, proyecto)
 
     if not (es_administrador or es_investigador_principal):
         raise PermissionDenied(
@@ -1183,6 +1242,7 @@ def anadir_investigador_proyecto(request, id):
     formulario = DedicacionProyectoForm(
         request.POST or None,
         proyecto=proyecto,
+        puede_asignar_ip = puede_gestionar_ip_interino(request, proyecto),
     )
     
     if request.method == "POST" and formulario.is_valid():
@@ -1216,10 +1276,15 @@ def editar_investigador_proyecto(request, id, dedicacion_id):
     dedicacion = get_object_or_404(
         Dedicacion, pk=dedicacion_id, proyecto=proyecto
     )
+    puede_asignar_ip = puede_gestionar_ip_interino(request, proyecto)
+    if dedicacion.es_ip_interino and puede_asignar_ip:
+        raise PermissionDenied("Solo el IP titular puede editar la dedicación de un IP interino")
+
     formulario = DedicacionProyectoForm(
         request.POST or None,
         instance=dedicacion,
         proyecto=proyecto,
+        puede_asignar_ip=puede_asignar_ip,
     )
     if request.method == "POST" and formulario.is_valid():
         # Leer el estado anterior antes de guardar el formulario.
@@ -1259,10 +1324,10 @@ def eliminar_investigador_proyecto(request, id, dedicacion_id):
         Dedicacion, pk=dedicacion_id, proyecto=proyecto
     )
 
-    if dedicacion.investigador_id == proyecto.investigador_principal_id:
+    if dedicacion.es_ip_interino and not puede_gestionar_ip_interino(request, proyecto):
         messages.error(
             request,
-            "No se puede desvincular al investigador principal desde aquí."
+            "Solo el IP principal puede desvincular un IP interino"
         )
         return _volver_a_investigadores(proyecto.pk)
 
@@ -1294,7 +1359,8 @@ def eliminar_investigador_proyecto(request, id, dedicacion_id):
 
 # CREAR PROYECTO
 
-@staff_member_required
+@login_required
+@denegar_rol_activo("VISOR")
 def crear_proyecto(request):
 
     if request.method == "POST":
@@ -1421,7 +1487,8 @@ def finalizar_proyecto_definicion(request, id):
 
 # BORRAR PROYECTO EN DEFINICIÓN
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("GERENTE", "ADMIN")
 def borrar_proyecto_definicion(request, id):
     proyecto = get_object_or_404(
         Proyecto,
@@ -1595,7 +1662,8 @@ def denegar_proyecto(request, id):
 
 # BORRAR PROYECTO SOLICITADO
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN", "GERENTE")
 def borrar_proyecto_solicitado(request, id):
     proyecto = get_object_or_404(
         Proyecto,
@@ -1767,7 +1835,8 @@ def denegar_proyecto_negociacion(request, id):
 # BORRAR PROYECTO EN NEGOCIACIÓN
 # ==========================================
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN", "GERENTE")
 def borrar_proyecto_negociacion(request, id):
 
     proyecto = get_object_or_404(
@@ -1908,7 +1977,8 @@ def finalizar_proyecto_proceso(request, id):
 # BORRAR PROYECTO EN PROCESO
 # ==========================================
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN", "GERENTE")
 def borrar_proyecto_proceso(request, id):
 
     proyecto = get_object_or_404(
@@ -2025,7 +2095,8 @@ def reactivar_proyecto_finalizado(request, id):
 # BORRAR PROYECTO FINALIZADO
 # ==========================================
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN")
 def borrar_proyecto_finalizado(request, id):
 
     proyecto = get_object_or_404(
@@ -2063,7 +2134,8 @@ def borrar_proyecto_finalizado(request, id):
 # ==========================================
 
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN", "GERENTE")
 def copiar_proyecto_denegado(request, id):
 
     proyecto = get_object_or_404(
@@ -2114,7 +2186,8 @@ def copiar_proyecto_denegado(request, id):
 # BORRAR PROYECTO DENEGADO
 # ==========================================
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN")
 def borrar_proyecto_denegado(request, id):
 
     proyecto = get_object_or_404(
@@ -2152,7 +2225,8 @@ def borrar_proyecto_denegado(request, id):
 # VOLVER DE DENEGADO A UN ESTADO ANTERIOR
 # ==========================================
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN", "GERENTE")
 def volver_estado_anterior_denegado(request, id):
 
     proyecto = get_object_or_404(
@@ -2199,7 +2273,8 @@ def volver_estado_anterior_denegado(request, id):
 # ADMINISTRACIÓN DE VALIDADORES
 # ==========================================
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN", "GERENTE")
 def gestion_validadores(request):
     """Solo los administradores habilitan o deshabilitan validadores."""
 
@@ -2269,7 +2344,8 @@ def gestion_validadores(request):
     )
 
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN", "GERENTE")
 def panel_administracion(request):
 
     return render(
@@ -2282,7 +2358,8 @@ def panel_administracion(request):
 # ADMINISTRACIÓN DE SOCIOS
 # ==========================================
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN")
 def gestion_socios(request):
 
     socios = Socio.objects.prefetch_related(
@@ -2306,7 +2383,8 @@ def gestion_socios(request):
 # AÑADIR SOCIO
 # ==========================================
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN")
 def anadir_socio(request):
 
     if request.method == "POST":
@@ -2336,7 +2414,8 @@ def anadir_socio(request):
 # ADMINISTRACIÓN DE TIPOS DE PROYECTO
 # ==========================================
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN", "GERENTE")
 def gestion_tipos_proyecto(request):
 
     tipos = TipoProyecto.objects.all().order_by("nombre")
@@ -2369,7 +2448,8 @@ def gestion_tipos_proyecto(request):
 # ADMINISTRACIÓN DE ORGANISMOS
 # ==========================================
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN", "GERENTE")
 def gestion_organismos(request):
 
     organismos = Organismo.objects.all().order_by("nombre")
@@ -2402,7 +2482,8 @@ def gestion_organismos(request):
 # ADMINISTRACIÓN DE TIPOS DE PARTICIPACIÓN
 # ==========================================
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN", "GERENTE")
 def gestion_tipos_participacion(request):
 
     tipos = TipoParticipacion.objects.all().order_by("nombre")
@@ -2435,7 +2516,8 @@ def gestion_tipos_participacion(request):
 # ADMINISTRACIÓN DE ÁREAS
 # ==========================================
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN", "GERENTE")
 def gestion_areas(request):
 
     areas = Area.objects.all().order_by("nombre")
@@ -2487,7 +2569,7 @@ def buscar_proyectos(request):
             "investigador_principal__usuario"
         ).all()
 
-        proyectos = proyectos_visibles_para(request.user, proyectos)
+        proyectos = proyectos_visibles_para(request, proyectos)
 
         # ACRÓNIMO
         if datos.get("usar_acronimo"):
@@ -2642,7 +2724,8 @@ def mis_proyectos(request):
 # ADMINISTRACIÓN DE LÍNEAS DE INVESTIGACIÓN
 # ==========================================
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN", "GERENTE")
 def gestion_lineas_investigacion(request):
 
     if request.method == "POST":
@@ -2764,7 +2847,8 @@ def calcular_cobertura_financiacion(proyecto, asignaciones):
     }
 
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN", "GERENTE", "ADMINISTRATIVO")
 def financiacion_proyecto(request, proyecto_id):
 
     proyecto = get_object_or_404(
@@ -2992,7 +3076,8 @@ def financiacion_proyecto(request, proyecto_id):
 # ADMINISTRACIÓN - ASIGNACIONES DE UNA LÍNEA
 # ==========================================
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN")
 def gestionar_asignaciones_linea(request, linea_id):
 
     linea = get_object_or_404(
@@ -3243,31 +3328,7 @@ def listado_proyectos(request):
     )
 
     # VISIBILIDAD SEGÚN EL USUARIO
-    if not request.user.is_staff:
-
-        investigador = Investigador.objects.filter(
-            usuario=request.user
-        ).first()
-
-        visibles = Q(
-            estado__in=["PROCESO", "FINALIZADO"]
-        )
-
-        if investigador is not None:
-
-            asociados = Dedicacion.objects.filter(
-                investigador=investigador
-            ).values("proyecto_id")
-
-            visibles |= Q(
-                investigador_principal=investigador
-            )
-
-            visibles |= Q(
-                pk__in=asociados
-            )
-
-        proyectos = proyectos.filter(visibles)
+    proyectos = proyectos_visibles_para(request, proyectos)
 
     # BÚSQUEDA
     busqueda = request.GET.get("q", "").strip()
@@ -3445,7 +3506,8 @@ def calendario_laboral(request):
 # CREAR FESTIVO
 # ==========================================
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN")
 def crear_festivo(request):
 
     formulario = FestivoForm(request.POST or None)
@@ -3482,7 +3544,8 @@ def crear_festivo(request):
 # EDITAR FESTIVO
 # ==========================================
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN")
 def editar_festivo(request, pk):
 
     festivo = get_object_or_404(Festivo, pk=pk)
@@ -3525,7 +3588,8 @@ def editar_festivo(request, pk):
 # ELIMINAR FESTIVO
 # ==========================================
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN")
 @require_POST
 def eliminar_festivo(request, pk):
 
@@ -3647,7 +3711,8 @@ def extraer_festivos_api(datos, anio):
 # IMPORTAR CALENDARIO OFICIAL
 # ==========================================
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN", "GERENTE")
 @require_POST
 def importar_calendario_laboral(request):
 
@@ -3780,7 +3845,8 @@ def importar_calendario_laboral(request):
         f"{reverse('calendario_laboral')}?anio={anio}"
     )
     
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN")
 @require_POST
 def eliminar_organismo(request, organismo_id):
     
@@ -3801,7 +3867,8 @@ def eliminar_organismo(request, organismo_id):
     return redirect("gestion_organismos")
 
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN")
 @require_POST
 def eliminar_tipo_proyecto(request, tipo_id):
     
@@ -3819,7 +3886,8 @@ def eliminar_tipo_proyecto(request, tipo_id):
     )
     return redirect("gestion_tipos_proyecto")
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN")
 @require_POST
 def eliminar_linea_investigacion(request, linea_id):
     
@@ -3839,7 +3907,8 @@ def eliminar_linea_investigacion(request, linea_id):
     )
     return redirect("gestion_lineas_investigacion")
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN")
 @require_POST
 def eliminar_area(request, area_id):
 
@@ -3863,7 +3932,8 @@ def eliminar_area(request, area_id):
 
     return redirect("gestion_areas")
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN")
 @require_POST
 def eliminar_socio(request, socio_id):
 
@@ -3894,7 +3964,8 @@ def eliminar_socio(request, socio_id):
 
     return redirect("gestion_socios")
 
-@staff_member_required
+@login_required
+@rol_activo_requerido("ADMIN")
 @require_POST
 def eliminar_tipo_participacion(request, tipo_id):
 
@@ -3917,3 +3988,6 @@ def eliminar_tipo_participacion(request, tipo_id):
     )
 
     return redirect("gestion_tipos_participacion")
+
+
+

@@ -92,6 +92,22 @@ Solicitar proyecto - Gesproy
 
             </div>
 
+            <div class="solicitud-fila">
+
+                <div class="solicitud-campo">
+                    <label for="{{ formulario.confidencialidad.id_for_label }}">
+                        {{ formulario.confidencialidad.label }}
+                        {% if formulario.confidencialidad.field.required %}*{% endif %}
+                    </label>
+
+                    <div class="solicitud-control">
+                        {{ formulario.confidencialidad }}
+                        {{ formulario.confidencialidad.errors }}
+                    </div>
+                </div>
+
+            </div>
+
 
             <div class="solicitud-fila solicitud-doble">
 

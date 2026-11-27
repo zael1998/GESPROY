@@ -84,6 +84,18 @@ Añadir proyecto - Gesproy
                 </div>
             </div>
 
+            <div class="fila-formulario">
+                <label for="{{ formulario.confidencialidad.id_for_label }}">
+                    Nivel de confidencialidad
+                    {% if formulario.areas.field.required %}*{% endif %}
+                </label>
+
+                <div class="campo-formulario">
+                    {{ formulario.confidencialidad }}
+                    {{ formulario.areas.errors }}
+                </div>
+            </div>
+
             <!-- INVESTIGADOR PRINCIPAL -->
             <div class="fila-formulario">
                 <label for="{{ formulario.investigador_principal.id_for_label }}">

@@ -1,3 +1,4 @@
+
 {% extends 'base.html' %}
 {% load static %}
 
@@ -5,34 +6,286 @@
 Gestión de investigadores
 {% endblock %}
 
+
 {% block extra_css %}
+{{ block.super }}
 <link rel="stylesheet" href="{% static 'css/formularios.css' %}">
+<link rel="stylesheet" href="{% static 'css/listado_proyectos.css' %}">
+
+<style>
+    #panel-filtros-investigadores[hidden] {
+        display: none !important;
+    }
+
+    /* FONDO BLANCO DE ORDENACIÓN Y PAGINACIÓN */
+    .proceso-contenedor .listado-controles-tabla {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+        padding: 12px 15px;
+        border-radius: 8px;
+        box-sizing: border-box;
+    }
+
+    .proceso-contenedor .listado-selector-pagina {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+    }
+
+    .proceso-contenedor .listado-selector-pagina select {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+        color: #334155;
+    }
+</style>
 {% endblock %}
+
 
 {% block content %}
 
 <div class="proceso-contenedor">
 
+    <!-- CABECERA -->
     <div class="proceso-cabecera">
+
         <div>
             <h1>Gestión de investigadores</h1>
             <p>Consulta, añade y administra los investigadores del sistema.</p>
         </div>
 
-        <div style="display: flex; gap: 12px; align-items: center;">
-            <span class="proceso-total">
-                Total: {{ investigadores|length }}
+        <div class="investigadores-cabecera-derecha">
+
+            <span class="listado-total">
+                <i class="bi bi-people"></i>
+                Total: {{ total_resultados }}
             </span>
 
-            <a href="{% url 'anadir_investigador' %}" class="boton-principal" style="text-decoration: none;">
+            <button type="button"
+                    id="toggle-filtros-investigadores"
+                    class="listado-boton-filtros"
+                    aria-expanded="false"
+                    aria-controls="panel-filtros-investigadores">
+
+                <i class="bi bi-funnel"></i>
+                Filtros
+                <i class="bi bi-chevron-down listado-filtros-flecha"></i>
+
+            </button>
+
+            <a href="{% url 'anadir_investigador' %}"
+               class="boton-principal"
+               style="text-decoration: none;">
+
                 <i class="bi bi-plus-circle"></i>
                 Añadir investigador
+
             </a>
+
         </div>
+
     </div>
 
+    <!-- PANEL DE FILTROS -->
+    <section id="panel-filtros-investigadores"
+             class="listado-panel-filtros"
+             hidden>
+
+        <form method="get" class="listado-formulario">
+
+            <input type="hidden" name="por_pagina" value="{{ por_pagina }}">
+            <input type="hidden" name="orden" value="{{ orden }}">
+
+            <!-- INVESTIGADOR -->
+            <div class="listado-campo listado-campo-busqueda">
+
+                <label for="filtro-investigador">
+                    Investigador
+                </label>
+
+                <div class="listado-input-icono">
+                    <i class="bi bi-person"></i>
+
+                    <input type="text"
+                           id="filtro-investigador"
+                           name="investigador"
+                           value="{{ request.GET.investigador }}"
+                           placeholder="Nombre o apellidos">
+                </div>
+
+            </div>
+
+            <!-- CORREO -->
+            <div class="listado-campo listado-campo-busqueda">
+
+                <label for="filtro-correo">
+                    Correo electrónico
+                </label>
+
+                <div class="listado-input-icono">
+                    <i class="bi bi-envelope"></i>
+
+                    <input type="text"
+                           id="filtro-correo"
+                           name="correo"
+                           value="{{ request.GET.correo }}"
+                           placeholder="Correo electrónico">
+                </div>
+
+            </div>
+
+            <!-- ADMINISTRADOR -->
+            <div class="listado-campo">
+
+                <label for="filtro-administrador">
+                    Administrador
+                </label>
+
+                <select id="filtro-administrador"
+                        name="administrador">
+
+                    <option value="">Todos</option>
+
+                    <option value="si"
+                        {% if request.GET.administrador == "si" %}selected{% endif %}>
+                        Sí
+                    </option>
+
+                    <option value="no"
+                        {% if request.GET.administrador == "no" %}selected{% endif %}>
+                        No
+                    </option>
+
+                </select>
+
+            </div>
+
+            <!-- ESTADO -->
+            <div class="listado-campo">
+
+                <label for="filtro-estado">
+                    Estado
+                </label>
+
+                <select id="filtro-estado"
+                        name="estado">
+
+                    <option value="">Todos</option>
+
+                    <option value="activo"
+                        {% if request.GET.estado == "activo" %}selected{% endif %}>
+                        Activo
+                    </option>
+
+                    <option value="inactivo"
+                        {% if request.GET.estado == "inactivo" %}selected{% endif %}>
+                        Inactivo
+                    </option>
+
+                </select>
+
+            </div>
+
+            <!-- ACCIONES -->
+            <div class="listado-acciones-filtro">
+
+                <button type="submit" class="listado-boton-buscar">
+                    <i class="bi bi-search"></i>
+                    Aplicar
+                </button>
+
+                <a href="{% url 'gestion_investigadores' %}"
+                   class="listado-boton-limpiar">
+                    Limpiar
+                </a>
+
+            </div>
+
+        </form>
+
+    </section>
+
+    <!-- CONTROLES DE TABLA -->
+    <div class="listado-controles-tabla">
+
+        <!-- ORDEN ALFABÉTICO -->
+        <form method="get" class="listado-selector-pagina">
+
+            <input type="hidden" name="investigador"
+                   value="{{ request.GET.investigador }}">
+
+            <input type="hidden" name="correo"
+                   value="{{ request.GET.correo }}">
+
+            <input type="hidden" name="administrador"
+                   value="{{ request.GET.administrador }}">
+
+            <input type="hidden" name="estado"
+                   value="{{ request.GET.estado }}">
+
+            <input type="hidden" name="por_pagina"
+                   value="{{ por_pagina }}">
+
+            <label for="orden-investigadores">Ordenar por:</label>
+
+            <select name="orden"
+                    id="orden-investigadores"
+                    onchange="this.form.submit()">
+
+                <option value="asc"
+                    {% if orden == "asc" %}selected{% endif %}>
+                    Nombre A → Z
+                </option>
+
+                <option value="desc"
+                    {% if orden == "desc" %}selected{% endif %}>
+                    Nombre Z → A
+                </option>
+
+            </select>
+
+        </form>
+
+        <!-- RESULTADOS POR PÁGINA -->
+        <form method="get" class="listado-selector-pagina">
+
+            <input type="hidden" name="investigador"
+                   value="{{ request.GET.investigador }}">
+
+            <input type="hidden" name="correo"
+                   value="{{ request.GET.correo }}">
+
+            <input type="hidden" name="administrador"
+                   value="{{ request.GET.administrador }}">
+
+            <input type="hidden" name="estado"
+                   value="{{ request.GET.estado }}">
+
+            <input type="hidden" name="orden"
+                   value="{{ orden }}">
+
+            <label for="por-pagina-investigadores">Mostrar:</label>
+
+            <select name="por_pagina"
+                    id="por-pagina-investigadores"
+                    onchange="this.form.submit()">
+
+                {% for cantidad in por_pagina_opciones %}
+                    <option value="{{ cantidad }}"
+                        {% if por_pagina == cantidad %}selected{% endif %}>
+                        {{ cantidad }}
+                    </option>
+                {% endfor %}
+
+            </select>
+
+        </form>
+
+    </div>
+
+    <!-- TABLA DE INVESTIGADORES -->
     <div class="proceso-tabla-contenedor">
+
         <table class="proceso-tabla">
+
             <thead>
                 <tr>
                     <th>Investigador</th>
@@ -44,7 +297,9 @@ Gestión de investigadores
             </thead>
 
             <tbody>
+
                 {% for investigador in investigadores %}
+
                 <tr>
 
                     <td>
@@ -89,6 +344,7 @@ Gestión de investigadores
                               action="{% url 'cambiar_estado_investigador' investigador.id %}"
                               style="display: inline;"
                               onsubmit="return confirm('¿Seguro que quieres cambiar el estado de este investigador?');">
+
                             {% csrf_token %}
 
                             {% if investigador.is_active %}
@@ -104,6 +360,7 @@ Gestión de investigadores
                                     <i class="bi bi-person-plus"></i>
                                 </button>
                             {% endif %}
+
                         </form>
 
                     </td>
@@ -111,16 +368,76 @@ Gestión de investigadores
                 </tr>
 
                 {% empty %}
+
                 <tr>
                     <td colspan="5" class="proceso-vacio">
                         No hay investigadores registrados.
                     </td>
                 </tr>
+
                 {% endfor %}
+
             </tbody>
+
         </table>
+
+    </div>
+
+    <!-- PAGINACIÓN: MISMO FORMATO QUE PROYECTOS FINALIZADOS -->
+    <div class="listado-paginacion">
+
+        <span>
+            Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+            · {{ total_resultados }} resultados
+        </span>
+
+        <div>
+
+            {% if pagina.has_previous %}
+                <a href="?pagina={{ pagina.previous_page_number }}&amp;investigador={{ request.GET.investigador|urlencode }}&amp;correo={{ request.GET.correo|urlencode }}&amp;administrador={{ request.GET.administrador|urlencode }}&amp;estado={{ request.GET.estado|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}">
+                    <i class="bi bi-chevron-left"></i> Anterior
+                </a>
+            {% endif %}
+
+            {% if pagina.has_next %}
+                <a href="?pagina={{ pagina.next_page_number }}&amp;investigador={{ request.GET.investigador|urlencode }}&amp;correo={{ request.GET.correo|urlencode }}&amp;administrador={{ request.GET.administrador|urlencode }}&amp;estado={{ request.GET.estado|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}">
+                    Siguiente <i class="bi bi-chevron-right"></i>
+                </a>
+            {% endif %}
+
+        </div>
+
     </div>
 
 </div>
+
+<!-- DESPLEGABLE DE FILTROS -->
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const boton = document.getElementById("toggle-filtros-investigadores");
+    const panel = document.getElementById("panel-filtros-investigadores");
+
+    if (boton && panel) {
+
+        // Siempre comienza cerrado.
+        panel.hidden = true;
+        boton.setAttribute("aria-expanded", "false");
+
+        boton.addEventListener("click", function () {
+
+            panel.hidden = !panel.hidden;
+
+            boton.setAttribute(
+                "aria-expanded",
+                String(!panel.hidden)
+            );
+
+        });
+
+    }
+
+});
+</script>
 
 {% endblock %}

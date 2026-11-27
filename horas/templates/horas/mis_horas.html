@@ -1,21 +1,13 @@
-{% extends "base.html" %}
 
+{% extends "base.html" %}
 {% load static %}
 
-{% block title %}
-
-Mis horas - Gesproy
-
-{% endblock %}
+{% block title %}Mis horas - Gesproy{% endblock %}
 
 {% block extra_css %}
-
-{{ block.super }}
-
-<link rel="stylesheet" href="{% static 'css/mis_horas.css' %}">
-
-<link rel="stylesheet" href="{% static 'css/horas_registros.css' %}">
-
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'css/horas_registros.css' %}?v=4">
+    <link rel="stylesheet" href="{% static 'css/mis_horas.css' %}?v=11">
 {% endblock %}
 
 {% block content %}
@@ -23,565 +15,296 @@ Mis horas - Gesproy
 <div class="mh-contenedor">
 
     <!-- CABECERA -->
-
     <div class="mh-cabecera">
-
         <div>
-
             <h1>
-
                 <i class="bi bi-calendar-week"></i>
-
                 Mis horas
-
             </h1>
-
-            <p>
-
-                Registra y consulta las horas de trabajo
-
-                dedicadas a tus proyectos.
-
-            </p>
-
+            <p>Registra y consulta las horas de trabajo dedicadas a tus proyectos.</p>
         </div>
 
-        <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">
-
-            <a href="{% url 'horas:registrar_periodos' %}"
-
-               class="mh-enlace-calendario">
-
+        <div class="mh-cabecera-enlaces">
+            <a href="{% url 'horas:registrar_periodos' %}" class="mh-enlace-calendario">
                 <i class="bi bi-calendar-range"></i>
-
                 Registrar horas por periodos
-
             </a>
 
-            <a href="{% url 'calendario_laboral' %}"
-
-               class="mh-enlace-calendario">
-
+            <a href="{% url 'calendario_laboral' %}" class="mh-enlace-calendario">
                 <i class="bi bi-calendar-check"></i>
-
                 Calendario laboral
-
             </a>
-
         </div>
-
     </div>
 
     <!-- MENSAJES -->
-
     {% if messages %}
-
         {% for mensaje in messages %}
-
             <div class="mh-mensaje {% if 'error' in mensaje.tags %}mh-mensaje-error{% else %}mh-mensaje-ok{% endif %}">
-
                 {{ mensaje }}
-
             </div>
-
         {% endfor %}
-
     {% endif %}
 
-    <!-- RESUMEN -->
+    <!-- RESUMEN MENSUAL DE CAPACIDAD -->
+    <section class="mh-capacidad">
 
-    <div class="mh-resumen">
+        <div class="mh-capacidad-cabecera">
+            <div>
+                <h2>Resumen mensual de capacidad</h2>
+                <p>{{ mes|date:"F Y"|capfirst }}</p>
+            </div>
 
-        <div class="mh-resumen-tarjeta">
+            {% if control_mensual_activo %}
+                <span class="mh-capacidad-estado mh-capacidad-estado-activo">
+                    <i class="bi bi-check-circle"></i>
+                    Validación mensual activa
+                </span>
+            {% else %}
+                <span class="mh-capacidad-estado mh-capacidad-estado-info">
+                    <i class="bi bi-info-circle"></i>
+                    Datos informativos
+                </span>
+            {% endif %}
+        </div>
 
-            <span>Horas registradas</span>
+        <div class="mh-capacidad-indicadores">
 
-            <strong>
+            <div class="mh-indicador">
+                <span>Capacidad teórica</span>
+                <strong>{{ capacidad_mes|floatformat:2 }} <small>h</small></strong>
+                <small class="mh-indicador-detalle">Lunes a viernes, descontando festivos</small>
+            </div>
 
-                {{ horas_mes|floatformat:2 }} h
+            <div class="mh-indicador">
+                <span>Horas imputadas</span>
+                <strong>{{ horas_mes|floatformat:2 }} <small>h</small></strong>
+                <small class="mh-indicador-detalle">{{ dias_trabajados }} días con registros diarios</small>
+            </div>
 
-            </strong>
+            <div class="mh-indicador">
+                <span>Registros diarios</span>
+                <strong>{{ dias_trabajados }}</strong>
+                <small class="mh-indicador-detalle">
+                    Días con imputaciones registradas
+                </small>
+            </div>
+
+            <div class="mh-indicador mh-indicador-restantes">
+                <span>Horas restantes estimadas</span>
+                <strong>{{ horas_restantes|floatformat:2 }} <small>h</small></strong>
+                <small class="mh-indicador-detalle">Respecto a la capacidad teórica</small>
+            </div>
+
+            <div class="mh-indicador">
+                <span>Días seleccionados</span>
+                <strong id="mh-resumen-seleccion">0</strong>
+                <small class="mh-indicador-detalle">Para la nueva imputación diaria</small>
+            </div>
 
         </div>
 
-        <div class="mh-resumen-tarjeta">
+        {% if capacidad_mes %}
+            <div class="mh-progreso">
+                <div class="mh-progreso-cabecera">
+                    <span>Horas imputadas sobre capacidad</span>
+                    <strong>
+                        {% if horas_mes >= capacidad_mes %}
+                            100%
+                        {% else %}
+                            {% widthratio horas_mes capacidad_mes 100 %}%
+                        {% endif %}
+                    </strong>
+                </div>
 
-            <span>Días trabajados (registros diarios)</span>
-
-            <strong>
-
-                {{ dias_trabajados }}
-
-            </strong>
-
-        </div>
-
-        <div class="mh-resumen-tarjeta">
-
-            <span>Días seleccionados</span>
-
-            <strong id="mh-resumen-seleccion">
-
-                0
-
-            </strong>
-
-        </div>
-
-    </div>
-
-    *    <!-- CONTROL MENSUAL PROVISIONAL -->
-    <section class="mh-tarjeta" style="margin-bottom:20px;padding:20px;">
-        <h2>Resumen mensual de capacidad (provisional)</h2>
-        <p>Capacidad teórica (lunes a viernes, descontando festivos):
-            <strong>{{ capacidad_mes|floatformat:2 }} h</strong>
-        </p>
-        <p>Horas imputadas, sumando todos los proyectos:
-            <strong>{{ horas_mes|floatformat:2 }} h</strong>
-        </p>
-        <p>Horas restantes estimadas:
-            <strong>{{ horas_restantes|floatformat:2 }} h</strong>
-        </p>
-        {% if control_mensual_activo %}
-            <p>Validación mensual activada.</p>
-        {% else %}
-            <p><strong>Solo informativo:</strong> el bloqueo mensual no está activo.
-                Faltan reglas de vacaciones, ausencias y jornada individual.</p>
+                <div class="mh-progreso-fondo">
+                    <div class="mh-progreso-valor"
+                         style="width:{% if horas_mes >= capacidad_mes %}100{% else %}{% widthratio horas_mes capacidad_mes 100 %}{% endif %}%;">
+                    </div>
+                </div>
+            </div>
         {% endif %}
+
+        {% if not control_mensual_activo %}
+            <p class="mh-capacidad-nota">
+                <i class="bi bi-info-circle"></i>
+                <strong>Solo informativo:</strong>
+                el bloqueo mensual no está activo. Faltan reglas de vacaciones,
+                ausencias y jornada individual.
+            </p>
+        {% endif %}
+
     </section>
 
-<!-- OPCIONES DE REGISTRO -->*
-
-    <div class="mh-tarjeta" style="margin-bottom:20px; padding:20px;">
-
-        <h2 style="margin-bottom:12px;">
-
-            <i class="bi bi-clock-history"></i>
-
-            Modalidades de registro
-
-        </h2>
-
-        <p>
-
-            <strong>Registro por días:</strong>
-
-            selecciona días concretos del calendario y
-
-            asigna las mismas horas a cada uno.
-
-        </p>
-
-        <p>
-
-            <strong>Registro por periodos:</strong>
-
-            indica una fecha inicial, una fecha final
-
-            y el total de horas trabajadas, sin necesidad
-
-            de distribuirlas entre los días.
-
-        </p>
-
-        <a href="{% url 'horas:registrar_periodos' %}"
-
-           class="mh-guardar"
-
-           style="
-
-               display:inline-flex;
-
-               align-items:center;
-
-               gap:8px;
-
-               text-decoration:none;
-
-               width:auto;
-
-               margin-top:10px;
-
-               padding:12px 20px;
-
-           ">
-
-            <i class="bi bi-plus-circle"></i>
-
-            Nueva imputación por periodos
-
-        </a>
-
-    </div>
-
-    <!-- CALENDARIO Y FORMULARIO -->
-
+    <!-- TRES TARJETAS PRINCIPALES -->
     <div class="mh-principal">
 
-        <!-- COLUMNA DEL CALENDARIO -->
-
+        <!-- CALENDARIO -->
         <section class="mh-tarjeta mh-calendario">
 
             <div class="mh-calendario-cabecera">
-
-                <h2>
-
-                    {{ mes|date:"F Y"|capfirst }}
-
-                </h2>
+                <h2>{{ mes|date:"F Y"|capfirst }}</h2>
 
                 <div class="mh-meses">
-
                     <a href="?mes={{ mes_anterior|date:'Y-m' }}"
-
                        title="Mes anterior"
-
                        aria-label="Mes anterior">
-
                         <i class="bi bi-chevron-left"></i>
-
                     </a>
 
                     <a href="?mes={{ mes_siguiente|date:'Y-m' }}"
-
                        title="Mes siguiente"
-
                        aria-label="Mes siguiente">
-
                         <i class="bi bi-chevron-right"></i>
-
                     </a>
-
                 </div>
-
             </div>
 
             <p class="mh-instruccion">
-
-                Pulsa en uno o varios días para registrar horas.
-
-                Para registrar horas globales utiliza la opción
-
-                de periodos.
-
+                Selecciona uno o varios días para asignarles las mismas horas.
             </p>
-
-            <!-- DÍAS DE LA SEMANA -->
 
             <div class="mh-cuadricula">
 
                 <div class="mh-nombre-dia">L</div>
-
                 <div class="mh-nombre-dia">M</div>
-
                 <div class="mh-nombre-dia">X</div>
-
                 <div class="mh-nombre-dia">J</div>
-
                 <div class="mh-nombre-dia">V</div>
-
                 <div class="mh-nombre-dia">S</div>
-
                 <div class="mh-nombre-dia">D</div>
 
                 {% for semana in semanas %}
-
                     {% for dia in semana %}
 
                         {% if not dia.es_mes_actual %}
-
-                            <div class="mh-dia mh-dia-fuera"
-
-                                 aria-hidden="true">
-
-                            </div>
+                            <div class="mh-dia mh-dia-fuera" aria-hidden="true"></div>
 
                         {% elif dia.bloqueado %}
-
                             <div class="mh-dia mh-dia-bloqueado
-
                                 {% if dia.es_festivo %}mh-dia-festivo{% endif %}
-
                                 {% if dia.es_hoy %}mh-dia-hoy{% endif %}"
-
                                  title="{% if dia.es_festivo %}{{ dia.nombre_festivo }}{% elif dia.es_futuro %}Fecha futura{% else %}Día no laborable{% endif %}">
 
-                                <span class="mh-numero">
-
-                                    {{ dia.numero }}
-
-                                </span>
+                                <span class="mh-numero">{{ dia.numero }}</span>
 
                                 {% if dia.horas %}
-
-                                    <small>
-
-                                        {{ dia.horas|floatformat:2 }} h
-
-                                    </small>
-
+                                    <small>{{ dia.horas|floatformat:2 }} h</small>
                                 {% endif %}
-
                             </div>
 
                         {% else %}
-
                             <button
-
                                 type="button"
-
                                 class="mh-dia mh-dia-seleccionable
-
                                     {% if dia.es_hoy %}mh-dia-hoy{% endif %}
-
                                     {% if dia.horas %}mh-dia-con-horas{% endif %}"
-
                                 data-fecha="{{ dia.fecha|date:'Y-m-d' }}"
-
                                 aria-pressed="false"
-
                                 title="{% if dia.horas %}{{ dia.horas|floatformat:2 }} h registradas{% else %}Seleccionar día{% endif %}">
 
-                                <span class="mh-numero">
-
-                                    {{ dia.numero }}
-
-                                </span>
+                                <span class="mh-numero">{{ dia.numero }}</span>
 
                                 {% if dia.horas %}
-
-                                    <small>
-
-                                        {{ dia.horas|floatformat:2 }} h
-
-                                    </small>
-
+                                    <small>{{ dia.horas|floatformat:2 }} h</small>
                                 {% endif %}
-
                             </button>
-
                         {% endif %}
 
                     {% endfor %}
-
                 {% endfor %}
 
             </div>
 
-            <!-- LEYENDA -->
-
             <div class="mh-leyenda">
-
                 <span>
-
                     <i class="mh-leyenda-cuadro mh-leyenda-seleccionado"></i>
-
                     Seleccionado
-
                 </span>
-
                 <span>
-
                     <i class="mh-leyenda-cuadro mh-leyenda-registrado"></i>
-
                     Con horas
-
                 </span>
-
                 <span>
-
                     <i class="mh-leyenda-cuadro mh-leyenda-festivo"></i>
-
                     No laborable
-
                 </span>
-
             </div>
 
             <div class="mh-seleccion-info">
+                <span id="mh-texto-seleccion">Ningún día seleccionado.</span>
 
-                <span id="mh-texto-seleccion">
-
-                    Ningún día seleccionado.
-
-                </span>
-
-                <button type="button"
-
-                        id="mh-limpiar"
-
-                        class="mh-limpiar">
-
+                <button type="button" id="mh-limpiar" class="mh-limpiar">
                     Limpiar selección
-
                 </button>
-
             </div>
 
         </section>
 
-        <!-- COLUMNA DEL FORMULARIO -->
-
+        <!-- FORMULARIO -->
         <section class="mh-tarjeta mh-formulario-tarjeta">
 
             <div class="mh-formulario-titulo">
-
                 <h2>
-
                     <i class="bi bi-clock-history"></i>
-
                     Imputar horas por día
-
                 </h2>
-
-                <p>
-
-                    Las horas introducidas se aplicarán
-
-                    a cada día seleccionado.
-
-                </p>
-
+                <p>Las horas introducidas se aplicarán a cada día seleccionado.</p>
             </div>
 
             {% if investigador %}
 
-                <form method="post"
-
-                      id="mh-formulario"
-
-                      novalidate>
+                <form method="post" id="mh-formulario" novalidate>
 
                     {% csrf_token %}
 
-                    <input type="hidden"
-
-                           name="mes"
-
-                           value="{{ mes_iso }}">
+                    <input type="hidden" name="mes" value="{{ mes_iso }}">
 
                     {{ formulario.fechas }}
 
                     {% if formulario.fechas.errors %}
-
-                        <div class="mh-error">
-
-                            {{ formulario.fechas.errors }}
-
-                        </div>
-
+                        <div class="mh-error">{{ formulario.fechas.errors }}</div>
                     {% endif %}
 
                     {% if formulario.non_field_errors %}
-
-                        <div class="mh-error">
-
-                            {{ formulario.non_field_errors }}
-
-                        </div>
-
+                        <div class="mh-error">{{ formulario.non_field_errors }}</div>
                     {% endif %}
 
-                    <!-- PROYECTO -->
-
                     <div class="mh-campo">
-
-                        <label for="{{ formulario.proyecto.id_for_label }}">
-
-                            Proyecto
-
-                        </label>
-
+                        <label for="{{ formulario.proyecto.id_for_label }}">Proyecto</label>
                         {{ formulario.proyecto }}
-
                         {{ formulario.proyecto.errors }}
-
                     </div>
 
-                    <!-- TAREA -->
-
                     <div class="mh-campo">
-
-                        <label for="{{ formulario.tarea.id_for_label }}">
-
-                            Tarea
-
-                        </label>
-
+                        <label for="{{ formulario.tarea.id_for_label }}">Tarea</label>
                         {{ formulario.tarea }}
-
                         {{ formulario.tarea.errors }}
-
                     </div>
 
-                    <!-- HORAS -->
-
                     <div class="mh-campo">
-
-                        <label for="{{ formulario.horas.id_for_label }}">
-
-                            Horas por día
-
-                        </label>
-
+                        <label for="{{ formulario.horas.id_for_label }}">Horas por día</label>
                         {{ formulario.horas }}
-
                         {{ formulario.horas.errors }}
-
                     </div>
-
-                    <!-- DESCRIPCIÓN -->
 
                     <div class="mh-campo">
-
                         <label for="{{ formulario.descripcion.id_for_label }}">
-
                             Descripción
-
-                            <span class="mh-opcional">
-
-                                (opcional)
-
-                            </span>
-
+                            <span class="mh-opcional">(opcional)</span>
                         </label>
-
                         {{ formulario.descripcion }}
-
                         {{ formulario.descripcion.errors }}
-
                     </div>
-
-                    <!-- TOTAL -->
 
                     <div class="mh-total">
-
-                        <span>
-
-                            Total que se registrará
-
-                        </span>
-
-                        <strong id="mh-total-horas">
-
-                            0 h
-
-                        </strong>
-
+                        <span>Total que se registrará</span>
+                        <strong id="mh-total-horas">0 h</strong>
                     </div>
 
-                    <!-- GUARDAR -->
-
-                    <button type="submit"
-
-                            id="mh-guardar"
-
-                            class="mh-guardar">
-
+                    <button type="submit" id="mh-guardar" class="mh-guardar">
                         <i class="bi bi-check-circle"></i>
-
                         Guardar horas
-
                     </button>
 
                 </form>
@@ -589,299 +312,221 @@ Mis horas - Gesproy
             {% else %}
 
                 <div class="mh-aviso">
-
-                    Tu usuario todavía no tiene un
-
-                    perfil de investigador asociado.
-
-                    No puedes registrar horas hasta
-
-                    que se configure.
-
+                    Tu usuario todavía no tiene un perfil de investigador asociado.
+                    No puedes registrar horas hasta que se configure.
                 </div>
 
             {% endif %}
 
         </section>
 
+        <!-- MODALIDADES DE REGISTRO -->
+        <section class="mh-tarjeta mh-modalidades">
+
+            <div class="mh-modalidades-cabecera">
+                <div class="mh-modalidades-icono">
+                    <i class="bi bi-calendar2-check"></i>
+                </div>
+
+                <h2>Modalidades de registro</h2>
+            </div>
+
+            <p class="mh-modalidades-intro">
+                Puedes registrar tu dedicación de dos formas, según cómo quieras imputar el tiempo.
+            </p>
+
+            <div class="mh-modalidad">
+                <span class="mh-modalidad-numero">01</span>
+                <div>
+                    <h3>Registro por días</h3>
+                    <p>
+                        Selecciona días concretos en el calendario y asigna
+                        las mismas horas a cada uno.
+                    </p>
+                    <span class="mh-modalidad-etiqueta">
+                        <i class="bi bi-calendar-day"></i>
+                        Desde el calendario
+                    </span>
+                </div>
+            </div>
+
+            <div class="mh-modalidad-separador"></div>
+
+            <div class="mh-modalidad">
+                <span class="mh-modalidad-numero">02</span>
+                <div>
+                    <h3>Registro por periodos</h3>
+                    <p>
+                        Indica una fecha inicial, una fecha final y el total
+                        de horas trabajadas, sin distribuirlas entre los días.
+                    </p>
+                    <span class="mh-modalidad-etiqueta">
+                        <i class="bi bi-calendar-range"></i>
+                        Por intervalo de fechas
+                    </span>
+                </div>
+            </div>
+
+            <a href="{% url 'horas:registrar_periodos' %}" class="mh-modalidades-enlace">
+                <i class="bi bi-plus-circle"></i>
+                Nueva imputación por periodos
+                <i class="bi bi-arrow-right"></i>
+            </a>
+
+        </section>
+
     </div>
 
     <!-- HISTORIAL -->
-
     <section class="mh-tarjeta mh-historial">
 
         <div class="mh-historial-cabecera">
-
             <h2>
-
                 <i class="bi bi-list-ul"></i>
-
                 Registros del mes
-
             </h2>
-
-            <span>
-
-                {{ registros|length }} registros
-
-            </span>
-
+            <span>{{ total_registros }} registros</span>
         </div>
 
         {% if registros %}
 
             <p class="mh-nota-historial">
-
                 Puedes corregir tus registros diarios y los periodos pendientes.
-
-                Los registros validados o pertenecientes a
-
-                meses cerrados no se pueden modificar.
-
+                Los registros validados o pertenecientes a meses cerrados no se pueden modificar.
                 Los registros reabiertos conservan su historial de auditoría.
-
             </p>
 
             <div class="mh-tabla-contenedor">
-
                 <table class="mh-tabla">
-
                     <thead>
-
                         <tr>
-
                             <th>Fecha / Periodo</th>
-
                             <th>Proyecto</th>
-
                             <th>Tarea</th>
-
                             <th>Descripción</th>
-
                             <th>Horas</th>
-
                             <th>Estado</th>
-
                             <th>Acciones</th>
-
                         </tr>
-
                     </thead>
 
                     <tbody>
-
                         {% for registro in registros %}
-
                             <tr>
 
-                                <!-- FECHA O PERIODO -->
-
                                 <td>
-
                                     {% if registro.fecha_fin %}
-
-                                        <strong>
-
-                                            {{ registro.fecha|date:"d/m/Y" }}
-
-                                        </strong>
-
-                                        <span>
-
-                                            -
-
-                                        </span>
-
-                                        <strong>
-
-                                            {{ registro.fecha_fin|date:"d/m/Y" }}
-
-                                        </strong>
-
-                                        <small style="display:block; opacity:.75;">
-
-                                            Periodo
-
-                                        </small>
-
+                                        <strong>{{ registro.fecha|date:"d/m/Y" }}</strong>
+                                        <span>-</span>
+                                        <strong>{{ registro.fecha_fin|date:"d/m/Y" }}</strong>
+                                        <small class="mh-tipo-registro">Periodo</small>
                                     {% else %}
-
                                         {{ registro.fecha|date:"d/m/Y" }}
-
-                                        <small style="display:block; opacity:.75;">
-
-                                            Día individual
-
-                                        </small>
-
+                                        <small class="mh-tipo-registro">Día individual</small>
                                     {% endif %}
-
                                 </td>
-
-                                <!-- PROYECTO -->
 
                                 <td>
-
-                                    <strong>
-
-                                        {{ registro.tarea.proyecto.acronimo }}
-
-                                    </strong>
-
+                                    <strong>{{ registro.tarea.proyecto.acronimo }}</strong>
                                 </td>
 
-                                <!-- TAREA -->
+                                <td>{{ registro.tarea.nombre }}</td>
 
-                                <td>
-
-                                    {{ registro.tarea.nombre }}
-
-                                </td>
-
-                                <!-- DESCRIPCIÓN -->
-
-                                <td>
-
-                                    {{ registro.descripcion|default:"—"|truncatechars:75 }}
-
-                                </td>
-
-                                <!-- HORAS -->
+                                <td>{{ registro.descripcion|default:"—"|truncatechars:75 }}</td>
 
                                 <td class="mh-columna-horas">
-
                                     {{ registro.horas|floatformat:2 }} h
-
                                 </td>
 
-                                <!-- ESTADO -->
-
                                 <td>
-
                                     {% if registro.validado %}
-
                                         <span class="mh-estado mh-estado--validado">
-
-                                            <i class="bi bi-check-circle"
-
-                                               aria-hidden="true"></i>
-
+                                            <i class="bi bi-check-circle" aria-hidden="true"></i>
                                             Validado
-
                                         </span>
-
                                     {% elif registro.tiene_historial %}
-
                                         <span class="mh-estado mh-estado--reabierto">
-
-                                            <i class="bi bi-arrow-counterclockwise"
-
-                                               aria-hidden="true"></i>
-
+                                            <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
                                             Reabierto
-
                                         </span>
-
                                     {% else %}
-
                                         <span class="mh-estado mh-estado--pendiente">
-
-                                            <i class="bi bi-hourglass-split"
-
-                                               aria-hidden="true"></i>
-
+                                            <i class="bi bi-hourglass-split" aria-hidden="true"></i>
                                             Pendiente
-
                                         </span>
-
                                     {% endif %}
-
                                 </td>
 
-                                <!-- ACCIONES -->
-
                                 <td>
-
                                     <div class="mh-acciones">
-
                                         {% if registro.puede_modificar %}
 
                                             <a class="mh-accion mh-accion--editar"
-
                                                href="{% url 'horas:editar_registro' registro.id %}"
-
                                                aria-label="Editar registro del {{ registro.fecha|date:'d/m/Y' }}">
-
-                                                <i class="bi bi-pencil-square"
-
-                                                   aria-hidden="true"></i>
-
+                                                <i class="bi bi-pencil-square" aria-hidden="true"></i>
                                                 Editar
-
                                             </a>
 
                                             {% if registro.puede_eliminar %}
-
                                                 <a class="mh-accion mh-accion--eliminar"
-
                                                    href="{% url 'horas:eliminar_registro' registro.id %}"
-
                                                    aria-label="Eliminar registro del {{ registro.fecha|date:'d/m/Y' }}">
-
-                                                    <i class="bi bi-trash3"
-
-                                                       aria-hidden="true"></i>
-
+                                                    <i class="bi bi-trash3" aria-hidden="true"></i>
                                                     Eliminar
-
                                                 </a>
-
                                             {% endif %}
 
                                         {% else %}
 
                                             <span class="mh-accion-bloqueada"
-
                                                   title="Validado, mes cerrado o proyecto fuera de proceso">
-
-                                                <i class="bi bi-lock"
-
-                                                   aria-hidden="true"></i>
-
+                                                <i class="bi bi-lock" aria-hidden="true"></i>
                                                 Bloqueado
-
                                             </span>
 
                                         {% endif %}
-
                                     </div>
-
                                 </td>
 
                             </tr>
-
                         {% endfor %}
-
                     </tbody>
-
                 </table>
-
             </div>
+
+            {% if registros.paginator.num_pages > 1 %}
+                <div class="mh-paginacion">
+
+                    <span>
+                        Página {{ registros.number }} de {{ registros.paginator.num_pages }}
+                        · {{ total_registros }} resultados
+                    </span>
+
+                    <div>
+                        {% if registros.has_previous %}
+                            <a href="?mes={{ mes_iso }}&amp;page={{ registros.previous_page_number }}">
+                                <i class="bi bi-chevron-left"></i>
+                                Anterior
+                            </a>
+                        {% endif %}
+
+                        {% if registros.has_next %}
+                            <a href="?mes={{ mes_iso }}&amp;page={{ registros.next_page_number }}">
+                                Siguiente
+                                <i class="bi bi-chevron-right"></i>
+                            </a>
+                        {% endif %}
+                    </div>
+
+                </div>
+            {% endif %}
 
         {% else %}
 
             <div class="mh-historial-vacio">
-
-                <i class="bi bi-calendar2-check"></i>
-
-                <p>
-
-                    Todavía no tienes horas registradas
-
-                    en este mes.
-
-                </p>
-
+                <i class="bi bi-inbox"></i>
+                <p>No hay registros de horas para este mes.</p>
             </div>
 
         {% endif %}
@@ -890,478 +535,242 @@ Mis horas - Gesproy
 
 </div>
 
-<!-- DATOS DE LAS TAREAS DISPONIBLES -->
-
 {{ opciones_tareas|json_script:"mh-datos-tareas" }}
 
-<!-- JAVASCRIPT DEL CALENDARIO -->
-
 <script>
-
 document.addEventListener("DOMContentLoaded", function () {
 
-    const formulario = document.getElementById(
-
-        "mh-formulario"
-
-    );
+    const formulario = document.getElementById("mh-formulario");
 
     const botonesDias = document.querySelectorAll(
-
         ".mh-dia-seleccionable"
-
     );
 
-    const contador = document.getElementById(
-
-        "mh-resumen-seleccion"
-
-    );
-
-    const textoSeleccion = document.getElementById(
-
-        "mh-texto-seleccion"
-
-    );
-
-    const limpiar = document.getElementById(
-
-        "mh-limpiar"
-
-    );
+    const contador = document.getElementById("mh-resumen-seleccion");
+    const textoSeleccion = document.getElementById("mh-texto-seleccion");
+    const limpiar = document.getElementById("mh-limpiar");
 
     const datosTareas = JSON.parse(
-
-        document.getElementById(
-
-            "mh-datos-tareas"
-
-        ).textContent
-
+        document.getElementById("mh-datos-tareas").textContent
     );
 
-    // ---------------------------------------
-
-    // SELECCION DE DIAS
-
-    // ---------------------------------------
+    // SELECCIÓN DE DÍAS
 
     const fechasSeleccionadas = new Set();
 
-    const campoFechas = document.getElementById(
-
-        "id_fechas"
-
-    );
-
-    const campoHoras = document.getElementById(
-
-        "id_horas"
-
-    );
-
-    const totalHoras = document.getElementById(
-
-        "mh-total-horas"
-
-    );
+    const campoFechas = document.getElementById("id_fechas");
+    const campoHoras = document.getElementById("id_horas");
+    const totalHoras = document.getElementById("mh-total-horas");
 
     function actualizarSeleccion() {
 
-        const fechas = Array.from(
-
-            fechasSeleccionadas
-
-        ).sort();
+        const fechas = Array.from(fechasSeleccionadas).sort();
 
         if (campoFechas) {
-
-            campoFechas.value = JSON.stringify(
-
-                fechas
-
-            );
-
+            campoFechas.value = JSON.stringify(fechas);
         }
 
         if (contador) {
-
             contador.textContent = fechas.length;
-
         }
 
         if (textoSeleccion) {
-
             textoSeleccion.textContent = (
-
                 fechas.length === 1
-
                     ? "1 día seleccionado"
-
                     : fechas.length + " días seleccionados"
-
             );
-
         }
 
         botonesDias.forEach(function (boton) {
 
-            const seleccionado = (
-
-                fechasSeleccionadas.has(
-
-                    boton.dataset.fecha
-
-                )
-
+            const seleccionado = fechasSeleccionadas.has(
+                boton.dataset.fecha
             );
 
             boton.classList.toggle(
-
                 "mh-dia-seleccionado",
-
                 seleccionado
-
             );
 
             boton.setAttribute(
-
                 "aria-pressed",
-
                 seleccionado ? "true" : "false"
-
             );
 
         });
 
         actualizarTotal();
-
     }
 
     function actualizarTotal() {
 
         if (!totalHoras) {
-
             return;
-
         }
 
         const horas = Number(
-
             campoHoras ? campoHoras.value : 0
-
         ) || 0;
 
-        const total = (
-
-            fechasSeleccionadas.size * horas
-
-        );
+        const total = fechasSeleccionadas.size * horas;
 
         totalHoras.textContent = (
-
-            total.toLocaleString(
-
-                "es-ES",
-
-                {
-
-                    minimumFractionDigits: 0,
-
-                    maximumFractionDigits: 2
-
-                }
-
-            ) + " h"
-
+            total.toLocaleString("es-ES", {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 2
+            }) + " h"
         );
-
     }
 
     botonesDias.forEach(function (boton) {
 
-        boton.addEventListener(
+        boton.addEventListener("click", function () {
 
-            "click",
+            const fecha = boton.dataset.fecha;
 
-            function () {
-
-                const fecha = boton.dataset.fecha;
-
-                if (fechasSeleccionadas.has(fecha)) {
-
-                    fechasSeleccionadas.delete(fecha);
-
-                } else {
-
-                    fechasSeleccionadas.add(fecha);
-
-                }
-
-                actualizarSeleccion();
-
+            if (fechasSeleccionadas.has(fecha)) {
+                fechasSeleccionadas.delete(fecha);
+            } else {
+                fechasSeleccionadas.add(fecha);
             }
 
-        );
+            actualizarSeleccion();
+        });
 
     });
 
     if (limpiar) {
-
-        limpiar.addEventListener(
-
-            "click",
-
-            function () {
-
-                fechasSeleccionadas.clear();
-
-                actualizarSeleccion();
-
-            }
-
-        );
-
+        limpiar.addEventListener("click", function () {
+            fechasSeleccionadas.clear();
+            actualizarSeleccion();
+        });
     }
 
     if (campoHoras) {
-
-        campoHoras.addEventListener(
-
-            "input",
-
-            actualizarTotal
-
-        );
-
+        campoHoras.addEventListener("input", actualizarTotal);
     }
 
-    // ---------------------------------------
-
-    // RECUPERAR SELECCION SI HAY ERRORES
-
-    // ---------------------------------------
+    // RECUPERAR SELECCIÓN SI HAY ERRORES
 
     if (campoFechas && campoFechas.value) {
 
         try {
 
-            const iniciales = JSON.parse(
-
-                campoFechas.value
-
-            );
+            const iniciales = JSON.parse(campoFechas.value);
 
             if (Array.isArray(iniciales)) {
 
                 const disponibles = new Set(
-
                     Array.from(botonesDias).map(
-
                         boton => boton.dataset.fecha
-
                     )
-
                 );
 
                 iniciales.forEach(function (fecha) {
-
                     if (disponibles.has(fecha)) {
-
                         fechasSeleccionadas.add(fecha);
-
                     }
-
                 });
 
             }
 
         } catch (error) {
-
-    // Si el JSON no es valido,
-
-    // dejamos la seleccion vacia.
-
+            // Si el JSON no es válido, dejamos la selección vacía.
         }
 
     }
 
     actualizarSeleccion();
 
-    // ---------------------------------------
+    // TAREAS SEGÚN EL PROYECTO
 
-    // TAREAS SEGUN EL PROYECTO
-
-    // ---------------------------------------
-
-    const campoProyecto = document.getElementById(
-
-        "id_proyecto"
-
-    );
-
-    const campoTarea = document.getElementById(
-
-        "id_tarea"
-
-    );
+    const campoProyecto = document.getElementById("id_proyecto");
+    const campoTarea = document.getElementById("id_tarea");
 
     function actualizarTareas(conservarValor) {
 
         if (!campoProyecto || !campoTarea) {
-
             return;
-
         }
 
         const proyectoId = campoProyecto.value;
 
         const valorAnterior = (
-
             conservarValor ? campoTarea.value : ""
-
         );
 
         campoTarea.replaceChildren();
 
         campoTarea.add(
-
-            new Option(
-
-                "Seleccionar tarea",
-
-                ""
-
-            )
-
+            new Option("Seleccionar tarea", "")
         );
 
         datosTareas.forEach(function (tarea) {
 
-            if (
-
-                String(tarea.proyecto_id)
-
-                === String(proyectoId)
-
-            ) {
-
+            if (String(tarea.proyecto_id) === String(proyectoId)) {
                 campoTarea.add(
-
-                    new Option(
-
-                        tarea.nombre,
-
-                        tarea.id
-
-                    )
-
+                    new Option(tarea.nombre, tarea.id)
                 );
-
             }
 
         });
 
         if (valorAnterior) {
-
             campoTarea.value = valorAnterior;
-
         }
 
         campoTarea.disabled = !proyectoId;
-
     }
 
     if (campoProyecto && campoTarea) {
 
-        campoProyecto.addEventListener(
-
-            "change",
-
-            function () {
-
-                actualizarTareas(false);
-
-            }
-
-        );
+        campoProyecto.addEventListener("change", function () {
+            actualizarTareas(false);
+        });
 
         actualizarTareas(true);
-
     }
 
-    // ---------------------------------------
-
-    // VALIDACION ANTES DE ENVIAR
-
-    // ---------------------------------------
+    // VALIDACIÓN ANTES DE ENVIAR
 
     if (formulario) {
 
-        formulario.addEventListener(
+        formulario.addEventListener("submit", function (evento) {
 
-            "submit",
+            if (fechasSeleccionadas.size === 0) {
 
-            function (evento) {
+                evento.preventDefault();
 
-                if (fechasSeleccionadas.size === 0) {
+                alert("Selecciona al menos un día del calendario.");
 
-                    evento.preventDefault();
-
-                    alert(
-
-                        "Selecciona al menos un día " +
-
-                        "del calendario."
-
-                    );
-
-                    return;
-
-                }
-
-                if (
-
-                    !campoProyecto.value
-
-                    || !campoTarea.value
-
-                    || !campoHoras.value
-
-                ) {
-
-                    evento.preventDefault();
-
-                    alert(
-
-                        "Selecciona un proyecto, " +
-
-                        "una tarea y las horas por día."
-
-                    );
-
-                    return;
-
-                }
-
-                const boton = document.getElementById(
-
-                    "mh-guardar"
-
-                );
-
-                boton.disabled = true;
-
-                boton.textContent = "Guardando...";
-
+                return;
             }
 
-        );
+            if (
+                !campoProyecto.value ||
+                !campoTarea.value ||
+                !campoHoras.value
+            ) {
+
+                evento.preventDefault();
+
+                alert(
+                    "Selecciona un proyecto, una tarea y las horas por día."
+                );
+
+                return;
+            }
+
+            const boton = document.getElementById("mh-guardar");
+
+            boton.disabled = true;
+            boton.textContent = "Guardando...";
+        });
 
     }
 
 });
-
 </script>
 
 {% endblock %}

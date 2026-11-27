@@ -1,3 +1,4 @@
+
 /* ======================================================
    GESPROY - MÓDULO DE HORAS
    Validación de horas e informes
@@ -337,7 +338,8 @@
     font-size: 12px;
 }
 
-.gh-grid-filters input, .gh-grid-filters select {
+.gh-grid-filters input,
+.gh-grid-filters select {
     padding: 10px 9px;
     min-width: 0;
     border: 1px solid #d0dce7;
@@ -435,9 +437,7 @@
     color: #65788b;
 }
 
-/* 15. RESPONSIVE E IMPRESIÓN */
-
-/* 13. NAVEGACIÓN SECUNDARIA DE HORAS */
+/* 15. NAVEGACIÓN SECUNDARIA DE HORAS */
 
 .gesproy-subnav {
     width: 100%;
@@ -488,7 +488,7 @@
     border-bottom-color: #0b93ad;
 }
 
-/* 14. AJUSTES DE ALINEACIÓN Y ACCESIBILIDAD */
+/* 16. AJUSTES DE ALINEACIÓN Y ACCESIBILIDAD */
 
 .gh-container * {
     box-sizing: border-box;
@@ -545,7 +545,7 @@
     border-top: 2px solid #d5e0eb;
 }
 
-/* 15. DISEÑO ADAPTABLE */
+/* 17. DISEÑO ADAPTABLE */
 
 @media (max-width: 960px) {
     .gh-grid-filters {
@@ -556,8 +556,6 @@
         grid-template-columns: repeat(2,minmax(0,1fr));
     }
 }
-
-/* 15. RESPONSIVE E IMPRESIÓN */
 
 @media (max-width: 600px) {
     .gh-container {
@@ -572,7 +570,8 @@
         display: none;
     }
 
-    .gh-grid-filters,.gh-grid-cards {
+    .gh-grid-filters,
+    .gh-grid-cards {
         grid-template-columns: 1fr;
     }
 
@@ -581,9 +580,7 @@
     }
 }
 
-/* 15. RESPONSIVE E IMPRESIÓN */
-
-/* 16. IMPRESIÓN Y EXPORTACIÓN A PDF */
+/* 18. IMPRESIÓN Y EXPORTACIÓN A PDF */
 
 @media print {
     @page {
@@ -596,7 +593,10 @@
         font-size: 10px;
     }
 
-    body > header, body > nav, body > footer, .gh-no-print {
+    body > header,
+    body > nav,
+    body > footer,
+    .gh-no-print {
         display: none !important;
     }
 
@@ -631,7 +631,8 @@
         font-size: 9px;
     }
 
-    .gh-table th, .gh-table td {
+    .gh-table th,
+    .gh-table td {
         padding: 6px 7px;
     }
 
@@ -655,3 +656,180 @@
         margin-top: 38px;
     }
 }
+
+/* ======================================================
+   19. INFORMES MENSUALES INDIVIDUALES Y FIRMAS
+   ====================================================== */
+
+/* Selectores múltiples */
+
+.gh-report .gh-multi-select {
+    width: 100%;
+    min-width: 0;
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background-color: #fff;
+    color: #334155;
+    font: inherit;
+}
+
+.gh-report .gh-multi-select:focus {
+    outline: 2px solid rgba(4, 120, 142, .2);
+    border-color: #04788e;
+}
+
+.gh-report .gh-filters label small {
+    display: block;
+    margin-top: 5px;
+    color: #64748b;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+/* Tarjetas de informes mensuales */
+
+.gh-month-report {
+    margin-bottom: 22px;
+    padding: 20px;
+}
+
+.gh-month-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 18px;
+    margin-bottom: 14px;
+}
+
+.gh-month-heading h2 {
+    margin: 0 0 9px;
+    font-size: 18px;
+}
+
+.gh-month-heading p {
+    margin: 3px 0;
+}
+
+/* Total de horas del mes */
+
+.gh-month-total {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    white-space: nowrap;
+}
+
+.gh-month-total strong {
+    font-size: 21px;
+    color: #0f766e;
+}
+
+.gh-month-total span {
+    color: #64748b;
+    font-size: 12px;
+}
+
+/* Formato común para las dos firmas */
+
+.gh-signature-block {
+    width: min(100%, 430px);
+    margin: 28px 0 8px auto;
+    padding-top: 8px;
+    text-align: right;
+    font-size: 12px;
+    color: #65788b;
+}
+
+.gh-signature-block p {
+    margin: 5px 0;
+}
+
+.gh-signature-line {
+    height: 42px;
+    border-bottom: 1px solid #334155;
+    margin-bottom: 8px;
+}
+
+/* Adaptación a pantallas pequeñas */
+
+@media (max-width: 650px) {
+    .gh-month-heading {
+        flex-direction: column;
+    }
+
+    .gh-month-total {
+        align-items: flex-start;
+    }
+}
+
+/* 20. SALTOS DE PÁGINA ENTRE INFORMES INDIVIDUALES */
+
+@media print {
+
+    .gh-report {
+        display: block !important;
+        min-height: 0 !important;
+        height: auto !important;
+        overflow: visible !important;
+    }
+
+    /* Cada informe se comporta como un bloque independiente */
+    .gh-report .gh-month-report {
+        display: block !important;
+        position: relative !important;
+        float: none !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 8mm !important;
+        overflow: visible !important;
+        box-sizing: border-box !important;
+
+        break-inside: auto !important;
+        page-break-inside: auto !important;
+        break-after: auto !important;
+        page-break-after: auto !important;
+    }
+
+    /* Salto obligatorio antes de cada informe, excepto el primero */
+    .gh-report .gh-month-report ~ .gh-month-report {
+        break-before: page !important;
+        page-break-before: always !important;
+    }
+
+    .gh-report-card {
+        border: 0 !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        overflow: visible !important;
+    }
+
+    .gh-table-scroll {
+        overflow: visible !important;
+    }
+
+    .gh-report-table {
+        width: 100% !important;
+        font-size: 8px !important;
+    }
+
+    .gh-report-table th,
+    .gh-report-table td {
+        padding: 4px 5px !important;
+    }
+
+    .gh-month-heading,
+    .gh-signature-block {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+    }
+
+    .gh-report-table tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+}
+

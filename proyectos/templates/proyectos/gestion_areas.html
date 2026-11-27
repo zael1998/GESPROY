@@ -1,3 +1,4 @@
+
 {% extends 'base.html' %}
 {% load static %}
 
@@ -6,16 +7,75 @@ Administración de áreas - Gesproy
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet"
-      href="{% static 'css/tipos_proyecto.css' %}">
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/formularios.css' %}">
+<link rel="stylesheet" href="{% static 'css/listado_proyectos.css' %}">
+<link rel="stylesheet" href="{% static 'css/tipos_proyecto.css' %}">
+
+<style>
+    #panel-filtros-areas[hidden] {
+        display: none !important;
+    }
+
+    /* CABECERA Y CONTROLES */
+    .areas-cabecera-controles {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .areas-cabecera-controles .tipos-contador {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0;
+        white-space: nowrap;
+        min-height: 40px;
+        box-sizing: border-box;
+    }
+
+    .areas-cabecera-controles button {
+        min-height: 40px;
+    }
+
+    /* CONTROLES DE TABLA */
+    .proceso-contenedor .listado-controles-tabla {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+        padding: 12px 15px;
+        border-radius: 8px;
+        box-sizing: border-box;
+    }
+
+    .proceso-contenedor .listado-selector-pagina {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+    }
+
+    .proceso-contenedor .listado-selector-pagina select {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+        color: #334155;
+    }
+
+    @media (max-width: 768px) {
+        .areas-cabecera-controles {
+            width: 100%;
+            justify-content: flex-start;
+        }
+    }
+</style>
 {% endblock %}
+
 
 {% block content %}
 
-<div class="tipos-contenedor">
+<div class="proceso-contenedor">
 
     <!-- CABECERA -->
-    <div class="tipos-cabecera">
+    <div class="proceso-cabecera">
 
         <div>
             <h1>
@@ -29,35 +89,174 @@ Administración de áreas - Gesproy
             </p>
         </div>
 
-        <button type="button"
-                class="tipos-boton-anadir"
-                id="abrir-modal-area">
+        <div class="areas-cabecera-controles">
 
-            <i class="bi bi-plus-circle"></i>
-            Añadir área
+            <!-- CONTADOR -->
+            <div class="tipos-contador">
+                <i class="bi bi-grid"></i>
+                Total de áreas: {{ total_resultados }}
+            </div>
 
-        </button>
+            <!-- BOTÓN FILTROS -->
+            <button type="button"
+                    id="toggle-filtros-areas"
+                    class="listado-boton-filtros"
+                    aria-expanded="false"
+                    aria-controls="panel-filtros-areas">
+
+                <i class="bi bi-funnel"></i>
+                Filtros
+                <i class="bi bi-chevron-down listado-filtros-flecha"></i>
+
+            </button>
+
+            <!-- AÑADIR ÁREA -->
+            <button type="button"
+                    class="tipos-boton-anadir"
+                    id="abrir-modal-area">
+
+                <i class="bi bi-plus-circle"></i>
+                Añadir área
+
+            </button>
+
+        </div>
 
     </div>
 
-    <!-- CONTADOR -->
-    <div class="tipos-contador">
 
-        <i class="bi bi-grid"></i>
+    <!-- PANEL DE FILTROS -->
+    <section id="panel-filtros-areas"
+             class="listado-panel-filtros"
+             hidden>
 
-        Total de áreas: {{ areas|length }}
+        <form method="get" class="listado-formulario">
+
+            <input type="hidden" name="orden" value="{{ orden }}">
+            <input type="hidden" name="por_pagina" value="{{ por_pagina }}">
+
+            <!-- NOMBRE DEL ÁREA -->
+            <div class="listado-campo listado-campo-busqueda">
+
+                <label for="filtro-area">
+                    Área
+                </label>
+
+                <div class="listado-input-icono">
+
+                    <i class="bi bi-grid"></i>
+
+                    <input type="text"
+                           id="filtro-area"
+                           name="area"
+                           value="{{ request.GET.area }}"
+                           placeholder="Nombre del área">
+
+                </div>
+
+            </div>
+
+            <!-- ACCIONES -->
+            <div class="listado-acciones-filtro">
+
+                <button type="submit" class="listado-boton-buscar">
+                    <i class="bi bi-search"></i>
+                    Aplicar
+                </button>
+
+                <a href="{% url 'gestion_areas' %}"
+                   class="listado-boton-limpiar">
+                    Limpiar
+                </a>
+
+            </div>
+
+        </form>
+
+    </section>
+
+
+    <!-- CONTROLES DE TABLA -->
+    <div class="listado-controles-tabla">
+
+        <!-- ORDEN ALFABÉTICO -->
+        <form method="get" class="listado-selector-pagina">
+
+            <input type="hidden"
+                   name="area"
+                   value="{{ request.GET.area }}">
+
+            <input type="hidden"
+                   name="por_pagina"
+                   value="{{ por_pagina }}">
+
+            <label for="orden-areas">
+                Ordenar por:
+            </label>
+
+            <select name="orden"
+                    id="orden-areas"
+                    onchange="this.form.submit()">
+
+                <option value="asc"
+                    {% if orden == "asc" %}selected{% endif %}>
+                    Nombre A → Z
+                </option>
+
+                <option value="desc"
+                    {% if orden == "desc" %}selected{% endif %}>
+                    Nombre Z → A
+                </option>
+
+            </select>
+
+        </form>
+
+
+        <!-- RESULTADOS POR PÁGINA -->
+        <form method="get" class="listado-selector-pagina">
+
+            <input type="hidden"
+                   name="area"
+                   value="{{ request.GET.area }}">
+
+            <input type="hidden"
+                   name="orden"
+                   value="{{ orden }}">
+
+            <label for="por-pagina-areas">
+                Mostrar:
+            </label>
+
+            <select name="por_pagina"
+                    id="por-pagina-areas"
+                    onchange="this.form.submit()">
+
+                {% for cantidad in por_pagina_opciones %}
+
+                    <option value="{{ cantidad }}"
+                        {% if por_pagina == cantidad %}selected{% endif %}>
+                        {{ cantidad }}
+                    </option>
+
+                {% endfor %}
+
+            </select>
+
+        </form>
 
     </div>
 
-    <!-- TABLA -->
-    <div class="tipos-tabla-contenedor">
 
-        <table class="tipos-tabla">
+    <!-- TABLA DE ÁREAS -->
+    <div class="proceso-tabla-contenedor">
+
+        <table class="proceso-tabla">
 
             <thead>
                 <tr>
                     <th>Área</th>
-                    <th class="tipos-acciones">Acciones</th>
+                    <th>Acciones</th>
                 </tr>
             </thead>
 
@@ -68,22 +267,24 @@ Administración de áreas - Gesproy
                 <tr>
 
                     <td>
-                        <i class="bi bi-grid tipos-icono"></i>
-
-                        {{ area.nombre }}
+                        <strong>
+                            <i class="bi bi-grid tipos-icono"></i>
+                            {{ area.nombre }}
+                        </strong>
                     </td>
 
                     <!-- ELIMINAR ÁREA -->
-                    <td class="tipos-acciones">
+                    <td class="proceso-opciones">
 
                         <form method="post"
                               action="{% url 'eliminar_area' area.id %}"
+                              style="display: inline;"
                               onsubmit="return confirm('¿Seguro que deseas eliminar esta área?');">
 
                             {% csrf_token %}
 
                             <button type="submit"
-                                    class="tipos-boton-eliminar"
+                                    class="boton-icono borrar"
                                     title="Eliminar área"
                                     aria-label="Eliminar {{ area.nombre }}">
 
@@ -100,7 +301,7 @@ Administración de áreas - Gesproy
                 {% empty %}
 
                 <tr>
-                    <td colspan="2" class="tipos-vacio">
+                    <td colspan="2" class="proceso-vacio">
                         No hay áreas registradas.
                     </td>
                 </tr>
@@ -113,7 +314,41 @@ Administración de áreas - Gesproy
 
     </div>
 
-    <!-- REGRESAR -->
+
+    <!-- PAGINACIÓN -->
+    <div class="listado-paginacion">
+
+        <span>
+            Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+            · {{ total_resultados }} resultados
+        </span>
+
+        <div>
+
+            {% if pagina.has_previous %}
+
+                <a href="?pagina={{ pagina.previous_page_number }}&amp;area={{ request.GET.area|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}">
+                    <i class="bi bi-chevron-left"></i>
+                    Anterior
+                </a>
+
+            {% endif %}
+
+            {% if pagina.has_next %}
+
+                <a href="?pagina={{ pagina.next_page_number }}&amp;area={{ request.GET.area|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}">
+                    Siguiente
+                    <i class="bi bi-chevron-right"></i>
+                </a>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    <!-- VOLVER A ADMINISTRACIÓN -->
     <div class="tipos-pie">
 
         <a href="{% url 'panel_administracion' %}"
@@ -130,7 +365,7 @@ Administración de áreas - Gesproy
 
 
 <!-- ==========================================
-     VENTANA EMERGENTE: AÑADIR ÁREA
+     MODAL: AÑADIR ÁREA
 ========================================== -->
 
 <dialog id="modal-area" class="tipos-modal">
@@ -159,7 +394,6 @@ Administración de áreas - Gesproy
 
         {{ formulario.nombre }}
 
-        <!-- ERRORES DE VALIDACIÓN -->
         {% if formulario.nombre.errors %}
 
             <div class="tipos-error">
@@ -176,7 +410,6 @@ Administración de áreas - Gesproy
 
         {% endif %}
 
-        <!-- BOTONES -->
         <div class="tipos-modal-acciones">
 
             <button type="button"
@@ -202,34 +435,59 @@ Administración de áreas - Gesproy
 </dialog>
 
 
-<!-- ==========================================
-     JAVASCRIPT DE LA VENTANA
-========================================== -->
-
+<!-- JAVASCRIPT -->
 <script>
+document.addEventListener("DOMContentLoaded", function () {
 
+    // DESPLEGABLE DE FILTROS
+    const botonFiltros = document.getElementById(
+        "toggle-filtros-areas"
+    );
+
+    const panelFiltros = document.getElementById(
+        "panel-filtros-areas"
+    );
+
+    if (botonFiltros && panelFiltros) {
+
+        panelFiltros.hidden = true;
+        botonFiltros.setAttribute("aria-expanded", "false");
+
+        botonFiltros.addEventListener("click", function () {
+
+            panelFiltros.hidden = !panelFiltros.hidden;
+
+            botonFiltros.setAttribute(
+                "aria-expanded",
+                String(!panelFiltros.hidden)
+            );
+
+        });
+    }
+
+
+    // MODAL DE AÑADIR ÁREA
     const modalArea = document.getElementById("modal-area");
+    const botonAbrir = document.getElementById("abrir-modal-area");
+    const botonCerrar = document.getElementById("cerrar-modal-area");
 
-    const botonAbrir = document.getElementById(
-        "abrir-modal-area"
-    );
+    if (modalArea && botonAbrir && botonCerrar) {
 
-    const botonCerrar = document.getElementById(
-        "cerrar-modal-area"
-    );
+        botonAbrir.addEventListener("click", function () {
+            modalArea.showModal();
+        });
 
-    botonAbrir.addEventListener("click", function() {
-        modalArea.showModal();
-    });
+        botonCerrar.addEventListener("click", function () {
+            modalArea.close();
+        });
 
-    botonCerrar.addEventListener("click", function() {
-        modalArea.close();
-    });
+        {% if formulario.errors %}
+            modalArea.showModal();
+        {% endif %}
 
-    {% if formulario.errors %}
-        modalArea.showModal();
-    {% endif %}
+    }
 
+});
 </script>
 
 {% endblock %}

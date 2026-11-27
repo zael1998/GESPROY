@@ -16,64 +16,292 @@ Registrar horas por periodos - Gesproy
         display: none !important;
     }
 
+    /* =========================================
+       DISEÑO COMPACTO - REGISTRAR POR PERIODOS
+       ========================================= */
+
+    .hp-contenedor {
+        max-width: 1100px;
+        margin: 14px auto;
+        padding: 0 14px 20px;
+        box-sizing: border-box;
+    }
+
+    /* CABECERA */
+    .hp-cabecera {
+        margin-bottom: 10px;
+    }
+
+    .hp-cabecera h1 {
+        font-size: 22px;
+        margin-bottom: 5px;
+    }
+
+    .hp-cabecera p {
+        font-size: 12px;
+        margin: 4px 0;
+        line-height: 1.4;
+    }
+
+    /* AVISO INFORMATIVO */
+    .hp-aviso {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+        padding: 12px 15px;
+        margin: 8px 0;
+        font-size: 13px;
+        line-height: 1.55;
+        border-radius: 7px;
+        overflow-wrap: break-word;
+        text-align: left;
+    }
+
+    .hp-aviso i {
+        font-size: 14px;
+    }
+
+    /* AVISOS DE ERROR */
+    .hp-aviso-error {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+        padding: 9px 12px;
+        margin: 8px 0;
+        font-size: 11px;
+        line-height: 1.4;
+        border-radius: 7px;
+        overflow-wrap: break-word;
+    }
+
+    /* FORMULARIO */
+    .hp-formulario {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+    }
+
+    /* PERIODO DE TRABAJO */
+    .hp-periodo-comun {
+        padding: 12px 15px !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 9px;
+        background: #ffffff !important;
+        box-sizing: border-box;
+    }
+
+    .hp-periodo-comun h2 {
+        font-size: 15px;
+        margin: 0 0 4px;
+    }
+
+    .hp-periodo-comun > p {
+        font-size: 11px;
+        margin: 4px 0 !important;
+        line-height: 1.4;
+    }
+
     .hp-fechas {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 18px;
-        margin-top: 16px;
+        gap: 12px;
+        margin-top: 9px;
     }
 
     .hp-fechas input {
         width: 100%;
-        padding: 11px 13px;
+        padding: 7px 9px;
+        font-size: 12px;
         border: 1px solid #cbd5e1;
-        border-radius: 8px;
-        font: inherit;
+        border-radius: 6px;
         box-sizing: border-box;
     }
 
-    .hp-periodo-comun {
-        padding: 25px;
+    /* IMPUTACIONES */
+    .hp-imputacion {
+        padding: 12px 15px;
+        margin-bottom: 9px;
         border: 1px solid #e2e8f0;
-        border-radius: 12px;
-        background: white;
+        border-radius: 9px;
+        background: #ffffff;
+        box-sizing: border-box;
+        min-width: 0;
     }
 
+    .hp-imputacion h3 {
+        font-size: 14px;
+        margin: 0 0 10px;
+    }
+
+    .hp-campos {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(100px, 0.65fr);
+        gap: 9px 12px;
+    }
+
+    .hp-campo {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .hp-campo--completo {
+        grid-column: 1 / -1;
+    }
+
+    .hp-campo label {
+        font-size: 11px;
+        font-weight: 600;
+        margin: 0;
+    }
+
+    .hp-campo input,
+    .hp-campo select,
+    .hp-campo textarea {
+        width: 100%;
+        min-height: 32px;
+        padding: 6px 8px;
+        box-sizing: border-box;
+        font-size: 12px;
+        border-radius: 6px;
+    }
+
+    .hp-campo textarea {
+        min-height: 42px;
+    }
+
+    .hp-error {
+        font-size: 10px;
+        margin-top: 3px;
+    }
+
+    /* =========================================
+       TOTAL DE HORAS DEL PERIODO
+       ========================================= */
+
     .hp-total {
-        padding: 16px 20px;
-        border-radius: 10px;
-        background: #f0fdfa;
-        border: 1px solid #99f6e4;
+        padding: 10px 13px !important;
+        border-radius: 8px;
+        background: #f0fdfa !important;
+        border: 1px solid #99f6e4 !important;
+        box-sizing: border-box;
+    }
+
+    .hp-total-linea {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
     }
 
-    .hp-total strong {
-        font-size: 22px;
-        color: #0f766e;
+    .hp-total-linea span {
+        font-size: 12px;
     }
 
-    .hp-aviso-error {
-        padding: 15px;
-        border-radius: 8px;
-        background: #fef2f2;
-        color: #991b1b;
-        border: 1px solid #fecaca;
+    .hp-total-linea strong {
+        font-size: 18px !important;
+        color: #0f766e !important;
+        white-space: nowrap;
+        text-align: right;
     }
 
-    @media (max-width: 700px) {
-        .hp-fechas {
-            grid-template-columns: 1fr;
+    .hp-progreso {
+        width: 100%;
+        height: 7px;
+        margin-top: 9px;
+        overflow: hidden;
+        border-radius: 10px;
+        background: #ccfbf1;
+    }
+
+    .hp-progreso-barra {
+        width: 0%;
+        height: 100%;
+        border-radius: 10px;
+        background: #0d9488;
+        transition: width 0.25s ease;
+    }
+
+    /* BOTONES */
+    .hp-acciones {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 0;
+    }
+
+    .hp-boton {
+        padding: 8px 12px;
+        font-size: 11px;
+        border-radius: 6px;
+    }
+
+    /* TABLETS */
+    @media (max-width: 800px) {
+        .hp-campos {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
         }
 
-        .hp-total {
+        .hp-campo--completo {
+            grid-column: 1 / -1;
+        }
+    }
+
+    /* MÓVILES */
+    @media (max-width: 600px) {
+        .hp-contenedor {
+            width: 100%;
+            padding: 0 9px 15px;
+            margin: 10px auto;
+        }
+
+        .hp-cabecera h1 {
+            font-size: 19px;
+        }
+
+        .hp-fechas,
+        .hp-campos {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .hp-campo--completo {
+            grid-column: auto;
+        }
+
+        .hp-periodo-comun,
+        .hp-imputacion {
+            padding: 10px !important;
+        }
+
+        .hp-total-linea {
+            flex-direction: row;
+            align-items: center;
+        }
+
+        .hp-total-linea span {
+            font-size: 11px;
+        }
+
+        .hp-total-linea strong {
+            font-size: 16px !important;
+        }
+
+        .hp-acciones {
             flex-direction: column;
-            align-items: flex-start;
+        }
+
+        .hp-boton {
+            width: 100%;
+            text-align: center;
+            box-sizing: border-box;
         }
     }
 </style>
+
 {% endblock %}
 
 {% block content %}
@@ -330,18 +558,34 @@ Registrar horas por periodos - Gesproy
         </div>
 
 
-        <!-- RESUMEN -->
+        <!-- RESUMEN DE HORAS -->
 
-        <div class="hp-total">
+        <div class="hp-total"
+             id="hp-resumen-total"
+             data-base="{{ horas_registradas_mes|stringformat:'s' }}"
+             data-capacidad="{{ capacidad_periodo|stringformat:'s' }}">
 
-            <span>
-                <i class="bi bi-calculator"></i>
-                Total de horas del periodo
-            </span>
+            <div class="hp-total-linea">
 
-            <strong id="hp-total-horas">
-                0,00 h
-            </strong>
+                <span>
+                    <i class="bi bi-calculator"></i>
+                    Total de horas del periodo
+                </span>
+
+                <strong id="hp-total-horas">
+                    0,00 / 0,00 h
+                </strong>
+
+            </div>
+
+            <div class="hp-progreso">
+
+                <div
+                    class="hp-progreso-barra"
+                    id="hp-progreso-barra"
+                ></div>
+
+            </div>
 
         </div>
 
@@ -399,8 +643,32 @@ document.addEventListener("DOMContentLoaded", function () {
         "hp-total-horas"
     );
 
+    const barraProgreso = document.getElementById(
+        "hp-progreso-barra"
+    );
+
+    const resumenTotal = document.getElementById(
+        "hp-resumen-total"
+    );
+
     const formulario = document.getElementById(
         "hp-formulario"
+    );
+
+    const fechaInicio = document.getElementById(
+        "id_fecha"
+    );
+
+    const fechaFin = document.getElementById(
+        "id_fecha_fin"
+    );
+
+    const horasBase = Number(
+        resumenTotal.dataset.base.replace(",", ".")
+    );
+
+    const capacidadMensual = Number(
+        resumenTotal.dataset.capacidad.replace(",", ".")
     );
 
 
@@ -441,12 +709,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     // ======================================
-    // CALCULAR TOTAL DE HORAS
+    // CALCULAR TOTAL DE HORAS DEL MES
     // ======================================
 
     function calcularTotal() {
 
-        let total = 0;
+        let nuevasHoras = 0;
 
         imputaciones.forEach(function (fila) {
 
@@ -462,18 +730,38 @@ document.addEventListener("DOMContentLoaded", function () {
                 campoHoras.value.replace(",", ".")
             );
 
-            if (!Number.isNaN(valor)) {
-                total += valor;
+            if (
+                campoHoras.value.trim() !== ""
+                && Number.isFinite(valor)
+            ) {
+                nuevasHoras += valor;
             }
 
         });
 
-        totalHoras.textContent = (
-            total.toLocaleString("es-ES", {
+        const total = horasBase + nuevasHoras;
+
+        const formato = function (valor) {
+
+            return valor.toLocaleString("es-ES", {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2
-            }) + " h"
-        );
+            });
+
+        };
+
+        totalHoras.textContent =
+            formato(total) + " / "
+            + formato(capacidadMensual) + " h";
+
+        const porcentaje = capacidadMensual > 0
+            ? Math.min(
+                (total / capacidadMensual) * 100,
+                100
+            )
+            : 0;
+
+        barraProgreso.style.width = porcentaje + "%";
 
     }
 
@@ -505,14 +793,6 @@ document.addEventListener("DOMContentLoaded", function () {
     // ======================================
 
     formulario.addEventListener("submit", function (evento) {
-
-        const fechaInicio = document.getElementById(
-            "id_fecha"
-        );
-
-        const fechaFin = document.getElementById(
-            "id_fecha_fin"
-        );
 
         if (!fechaInicio.value) {
 

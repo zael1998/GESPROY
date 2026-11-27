@@ -1,21 +1,90 @@
+
 {% extends "base.html" %}
 {% load static %}
+
 {% block title %}Horas · Gesproy{% endblock %}
+
 {# El CSS de Horas se carga una sola vez desde base.html. #}
+
+{% block extra_css %}
+{{ block.super }}
+<style>
+    /* Compactación exclusiva de la portada de Horas */
+    .gh-container {
+        padding-top: 18px;
+        padding-bottom: 18px;
+    }
+
+    .gh-header {
+        margin-bottom: 16px;
+    }
+
+    .gh-header h1 {
+        font-size: 25px;
+        margin-bottom: 3px;
+    }
+
+    .gh-header p {
+        font-size: 13px;
+        margin-bottom: 0;
+    }
+
+    .gh-grid-cards {
+        gap: 14px;
+    }
+
+    .gh-card {
+        padding: 16px 18px;
+    }
+
+    .gh-card-icon {
+        width: 38px;
+        height: 38px;
+        font-size: 20px;
+        margin-bottom: 9px;
+    }
+
+    .gh-card h2 {
+        font-size: 17px;
+        margin-bottom: 5px;
+    }
+
+    .gh-card p {
+        font-size: 12px;
+        line-height: 1.4;
+        margin-bottom: 0;
+    }
+
+    @media (max-width: 600px) {
+        .gh-grid-cards {
+            gap: 10px;
+        }
+
+        .gh-card {
+            padding: 13px;
+        }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="gh-container">
+
     <div class="gh-header">
         <div>
             <h1>Horas</h1>
             <p>Imputa, revisa y consulta el trabajo de tus proyectos.</p>
         </div>
     </div>
+
     <section class="gh-grid-cards">
+
         <a class="gh-card gh-card-link" href="{% url 'horas:mis_horas' %}">
             <span class="gh-card-icon">▦</span>
             <h2>Mis horas</h2>
             <p>Selecciona días, proyectos y tareas para registrar horas.</p>
         </a>
+
         {% if puede_validar %}
         <a class="gh-card gh-card-link" href="{% url 'horas:validar_horas' %}">
             <span class="gh-card-icon">✓</span>
@@ -23,11 +92,13 @@
             <p>Revisa y aprueba las horas de los investigadores asignados.</p>
         </a>
         {% endif %}
+
         <a class="gh-card gh-card-link" href="{% url 'horas:informe_horas' %}">
             <span class="gh-card-icon">▤</span>
             <h2>Informe</h2>
             <p>Consulta horas y totales con filtros y vista para impresión.</p>
         </a>
+
     </section>
 </div>
 {% endblock %}

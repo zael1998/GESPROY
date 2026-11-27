@@ -1,3 +1,4 @@
+
 {% extends 'base.html' %}
 {% load static %}
 
@@ -6,16 +7,85 @@ Líneas de investigación - Gesproy
 {% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet"
-      href="{% static 'css/tipos_proyecto.css' %}">
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/formularios.css' %}">
+<link rel="stylesheet" href="{% static 'css/listado_proyectos.css' %}">
+<link rel="stylesheet" href="{% static 'css/tipos_proyecto.css' %}">
+
+<style>
+    #panel-filtros-lineas[hidden] {
+        display: none !important;
+    }
+
+    /* CABECERA Y CONTROLES */
+    .lineas-cabecera-controles {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .lineas-cabecera-controles .tipos-contador {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0;
+        white-space: nowrap;
+        min-height: 40px;
+        box-sizing: border-box;
+    }
+
+    .lineas-cabecera-controles button {
+        min-height: 40px;
+    }
+
+    /* CONTROLES DE TABLA */
+    .proceso-contenedor .listado-controles-tabla {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+        padding: 12px 15px;
+        border-radius: 8px;
+        box-sizing: border-box;
+    }
+
+    .proceso-contenedor .listado-selector-pagina {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+    }
+
+    .proceso-contenedor .listado-selector-pagina select {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+        color: #334155;
+    }
+
+    /* TABLA DE LÍNEAS */
+    .lineas-tabla-contenedor {
+        width: 100%;
+        overflow-x: auto;
+    }
+
+    .lineas-tabla-contenedor table {
+        min-width: 950px;
+    }
+
+    @media (max-width: 768px) {
+        .lineas-cabecera-controles {
+            width: 100%;
+            justify-content: flex-start;
+        }
+    }
+</style>
 {% endblock %}
+
 
 {% block content %}
 
-<div class="tipos-contenedor">
+<div class="proceso-contenedor">
 
     <!-- CABECERA -->
-    <div class="tipos-cabecera">
+    <div class="proceso-cabecera">
 
         <div>
             <h1>
@@ -29,29 +99,226 @@ Líneas de investigación - Gesproy
             </p>
         </div>
 
-        <button type="button"
-                class="tipos-boton-anadir"
-                id="abrir-modal-linea">
+        <div class="lineas-cabecera-controles">
 
-            <i class="bi bi-plus-circle"></i>
-            Añadir línea
+            <!-- CONTADOR -->
+            <div class="tipos-contador">
+                <i class="bi bi-wallet2"></i>
+                Total de líneas: {{ total_resultados }}
+            </div>
 
-        </button>
+            <!-- BOTÓN FILTROS -->
+            <button type="button"
+                    id="toggle-filtros-lineas"
+                    class="listado-boton-filtros"
+                    aria-expanded="false"
+                    aria-controls="panel-filtros-lineas">
+
+                <i class="bi bi-funnel"></i>
+                Filtros
+                <i class="bi bi-chevron-down listado-filtros-flecha"></i>
+
+            </button>
+
+            <!-- AÑADIR LÍNEA -->
+            <button type="button"
+                    class="tipos-boton-anadir"
+                    id="abrir-modal-linea">
+
+                <i class="bi bi-plus-circle"></i>
+                Añadir línea
+
+            </button>
+
+        </div>
 
     </div>
 
-    <!-- CONTADOR -->
-    <div class="tipos-contador">
 
-        <i class="bi bi-wallet2"></i>
-        Total de líneas: {{ lineas|length }}
+    <!-- PANEL DE FILTROS -->
+    <section id="panel-filtros-lineas"
+             class="listado-panel-filtros"
+             hidden>
+
+        <form method="get" class="listado-formulario">
+
+            <input type="hidden" name="orden" value="{{ orden }}">
+            <input type="hidden" name="por_pagina" value="{{ por_pagina }}">
+
+            <!-- NOMBRE DE LA LÍNEA -->
+            <div class="listado-campo listado-campo-busqueda">
+
+                <label for="filtro-linea">
+                    Línea de investigación
+                </label>
+
+                <div class="listado-input-icono">
+
+                    <i class="bi bi-wallet2"></i>
+
+                    <input type="text"
+                           id="filtro-linea"
+                           name="linea"
+                           value="{{ request.GET.linea }}"
+                           placeholder="Nombre de la línea">
+
+                </div>
+
+            </div>
+
+            <!-- DISPONIBILIDAD -->
+            <div class="listado-campo">
+
+                <label for="filtro-disponibilidad">
+                    Disponibilidad
+                </label>
+
+                <select name="disponibilidad"
+                        id="filtro-disponibilidad">
+
+                    <option value=""
+                        {% if not disponibilidad %}selected{% endif %}>
+                        Todas
+                    </option>
+
+                    <option value="disponible"
+                        {% if disponibilidad == "disponible" %}selected{% endif %}>
+                        Disponible
+                    </option>
+
+                    <option value="no_disponible"
+                        {% if disponibilidad == "no_disponible" %}selected{% endif %}>
+                        No disponible
+                    </option>
+
+                </select>
+
+            </div>
+
+            <!-- ACCIONES -->
+            <div class="listado-acciones-filtro">
+
+                <button type="submit" class="listado-boton-buscar">
+                    <i class="bi bi-search"></i>
+                    Aplicar
+                </button>
+
+                <a href="{% url 'gestion_lineas_investigacion' %}"
+                   class="listado-boton-limpiar">
+                    Limpiar
+                </a>
+
+            </div>
+
+        </form>
+
+    </section>
+
+
+    <!-- CONTROLES DE TABLA -->
+    <div class="listado-controles-tabla">
+
+        <!-- ORDENACIÓN -->
+        <form method="get" class="listado-selector-pagina">
+
+            <input type="hidden"
+                   name="linea"
+                   value="{{ request.GET.linea }}">
+
+            <input type="hidden"
+                   name="disponibilidad"
+                   value="{{ disponibilidad }}">
+
+            <input type="hidden"
+                   name="por_pagina"
+                   value="{{ por_pagina }}">
+
+            <label for="orden-lineas">
+                Ordenar por:
+            </label>
+
+            <select name="orden"
+                    id="orden-lineas"
+                    onchange="this.form.submit()">
+
+                <option value="nombre_asc"
+                    {% if orden == "nombre_asc" %}selected{% endif %}>
+                    Nombre A → Z
+                </option>
+
+                <option value="nombre_desc"
+                    {% if orden == "nombre_desc" %}selected{% endif %}>
+                    Nombre Z → A
+                </option>
+
+                <option value="presupuesto_asc"
+                    {% if orden == "presupuesto_asc" %}selected{% endif %}>
+                    Presupuesto ascendente
+                </option>
+
+                <option value="presupuesto_desc"
+                    {% if orden == "presupuesto_desc" %}selected{% endif %}>
+                    Presupuesto descendente
+                </option>
+
+                <option value="porcentaje_asc"
+                    {% if orden == "porcentaje_asc" %}selected{% endif %}>
+                    Porcentaje asignado ascendente
+                </option>
+
+                <option value="porcentaje_desc"
+                    {% if orden == "porcentaje_desc" %}selected{% endif %}>
+                    Porcentaje asignado descendente
+                </option>
+
+            </select>
+
+        </form>
+
+
+        <!-- RESULTADOS POR PÁGINA -->
+        <form method="get" class="listado-selector-pagina">
+
+            <input type="hidden"
+                   name="linea"
+                   value="{{ request.GET.linea }}">
+
+            <input type="hidden"
+                   name="disponibilidad"
+                   value="{{ disponibilidad }}">
+
+            <input type="hidden"
+                   name="orden"
+                   value="{{ orden }}">
+
+            <label for="por-pagina-lineas">
+                Mostrar:
+            </label>
+
+            <select name="por_pagina"
+                    id="por-pagina-lineas"
+                    onchange="this.form.submit()">
+
+                {% for cantidad in por_pagina_opciones %}
+
+                    <option value="{{ cantidad }}"
+                        {% if por_pagina == cantidad %}selected{% endif %}>
+                        {{ cantidad }}
+                    </option>
+
+                {% endfor %}
+
+            </select>
+
+        </form>
 
     </div>
 
-    <!-- TABLA -->
-    <div class="tipos-tabla-contenedor">
 
-        <table class="tipos-tabla">
+    <!-- TABLA DE LÍNEAS DE INVESTIGACIÓN -->
+    <div class="proceso-tabla-contenedor lineas-tabla-contenedor">
+
+        <table class="proceso-tabla">
 
             <thead>
                 <tr>
@@ -60,7 +327,7 @@ Líneas de investigación - Gesproy
                     <th>Asignado</th>
                     <th>Disponible</th>
                     <th>Porcentaje asignado</th>
-                    <th class="tipos-acciones">Opciones</th>
+                    <th>Opciones</th>
                 </tr>
             </thead>
 
@@ -96,7 +363,7 @@ Líneas de investigación - Gesproy
                     </td>
 
                     <!-- OPCIONES -->
-                    <td class="tipos-acciones">
+                    <td class="proceso-opciones">
 
                         <div class="tipos-grupo-acciones">
 
@@ -110,15 +377,16 @@ Líneas de investigación - Gesproy
 
                             </a>
 
-                            <!-- ELIMINAR LÍNEA DE INVESTIGACIÓN -->
+                            <!-- ELIMINAR LÍNEA -->
                             <form method="post"
                                   action="{% url 'eliminar_linea_investigacion' linea.id %}"
+                                  style="display: inline;"
                                   onsubmit="return confirm('¿Seguro que deseas eliminar esta línea de investigación?');">
 
                                 {% csrf_token %}
 
                                 <button type="submit"
-                                        class="tipos-boton-eliminar"
+                                        class="boton-icono borrar"
                                         title="Eliminar línea de investigación"
                                         aria-label="Eliminar {{ linea.nombre }}">
 
@@ -137,7 +405,7 @@ Líneas de investigación - Gesproy
                 {% empty %}
 
                 <tr>
-                    <td colspan="6" class="tipos-vacio">
+                    <td colspan="6" class="proceso-vacio">
                         No hay líneas de investigación registradas.
                     </td>
                 </tr>
@@ -150,7 +418,41 @@ Líneas de investigación - Gesproy
 
     </div>
 
-    <!-- VOLVER -->
+
+    <!-- PAGINACIÓN -->
+    <div class="listado-paginacion">
+
+        <span>
+            Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+            · {{ total_resultados }} resultados
+        </span>
+
+        <div>
+
+            {% if pagina.has_previous %}
+
+                <a href="?pagina={{ pagina.previous_page_number }}&amp;linea={{ request.GET.linea|urlencode }}&amp;disponibilidad={{ disponibilidad|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}">
+                    <i class="bi bi-chevron-left"></i>
+                    Anterior
+                </a>
+
+            {% endif %}
+
+            {% if pagina.has_next %}
+
+                <a href="?pagina={{ pagina.next_page_number }}&amp;linea={{ request.GET.linea|urlencode }}&amp;disponibilidad={{ disponibilidad|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}">
+                    Siguiente
+                    <i class="bi bi-chevron-right"></i>
+                </a>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    <!-- VOLVER A ADMINISTRACIÓN -->
     <div class="tipos-pie">
 
         <a href="{% url 'panel_administracion' %}"
@@ -258,12 +560,38 @@ Líneas de investigación - Gesproy
 </dialog>
 
 
-<!-- ==========================================
-     JAVASCRIPT DEL MODAL
-========================================== -->
-
+<!-- JAVASCRIPT -->
 <script>
+document.addEventListener("DOMContentLoaded", function () {
 
+    // DESPLEGABLE DE FILTROS
+    const botonFiltros = document.getElementById(
+        "toggle-filtros-lineas"
+    );
+
+    const panelFiltros = document.getElementById(
+        "panel-filtros-lineas"
+    );
+
+    if (botonFiltros && panelFiltros) {
+
+        panelFiltros.hidden = true;
+        botonFiltros.setAttribute("aria-expanded", "false");
+
+        botonFiltros.addEventListener("click", function () {
+
+            panelFiltros.hidden = !panelFiltros.hidden;
+
+            botonFiltros.setAttribute(
+                "aria-expanded",
+                String(!panelFiltros.hidden)
+            );
+
+        });
+    }
+
+
+    // MODAL DE AÑADIR LÍNEA
     const modalLinea = document.getElementById("modal-linea");
 
     const botonAbrirLinea = document.getElementById(
@@ -274,18 +602,23 @@ Líneas de investigación - Gesproy
         "cerrar-modal-linea"
     );
 
-    botonAbrirLinea.addEventListener("click", function() {
-        modalLinea.showModal();
-    });
+    if (modalLinea && botonAbrirLinea && botonCerrarLinea) {
 
-    botonCerrarLinea.addEventListener("click", function() {
-        modalLinea.close();
-    });
+        botonAbrirLinea.addEventListener("click", function () {
+            modalLinea.showModal();
+        });
 
-    {% if formulario.errors %}
-        modalLinea.showModal();
-    {% endif %}
+        botonCerrarLinea.addEventListener("click", function () {
+            modalLinea.close();
+        });
 
+        {% if formulario.errors %}
+            modalLinea.showModal();
+        {% endif %}
+
+    }
+
+});
 </script>
 
 {% endblock %}

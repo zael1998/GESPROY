@@ -2,26 +2,47 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Publicaciones - Gesproy{% endblock %}
+{% block title %}Publicaciones · Gesproy{% endblock %}
 
 {% block extra_css %}
-    {{ block.super }}
-    <link rel="stylesheet" href="{% static 'css/publicaciones.css' %}">
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/publicaciones.css' %}">
+<link rel="stylesheet" href="{% static 'css/listado_proyectos.css' %}">
+<link rel="stylesheet" href="{% static 'css/gestion_usuarios.css' %}">
 {% endblock %}
 
 {% block content %}
+
 <div class="pub-contenedor">
 
     <!-- CABECERA -->
     <div class="pub-cabecera">
         <h1>Publicaciones</h1>
 
-        {% if puede_crear %}
-            <a class="pub-boton pub-primario"
-               href="{% url 'publicaciones:crear' %}">
-                Nueva publicación
-            </a>
-        {% endif %}
+        <div class="investigadores-cabecera-derecha">
+
+            <span class="listado-total">
+                {{ total_resultados }} resultados
+            </span>
+
+            <button type="button"
+                    class="listado-boton-filtros"
+                    id="pub-toggle-filtros"
+                    aria-expanded="false"
+                    aria-controls="pub-panel-filtros">
+                <i class="bi bi-funnel"></i>
+                Filtros
+            </button>
+
+            {% if puede_crear %}
+                <a class="pub-boton pub-primario"
+                   href="{% url 'publicaciones:crear' %}">
+                    <i class="bi bi-plus-lg"></i>
+                    Nueva publicación
+                </a>
+            {% endif %}
+
+        </div>
     </div>
 
     <!-- MENSAJES -->
@@ -31,147 +52,295 @@
         {% endfor %}
     {% endif %}
 
-    <!-- BUSCADOR -->
-    <section class="pub-panel">
-        <h2>Criterios de búsqueda</h2>
+    <!-- TARJETA -->
+    <div class="gu-tarjeta">
 
-        <form method="get" class="pub-busqueda">
-            <label>
-                Título
-                <input type="search"
-                       name="titulo"
-                       value="{{ titulo }}">
-            </label>
+        <!-- FILTROS -->
+        <section class="listado-panel-filtros"
+                 id="pub-panel-filtros"
+                 {% if not titulo and not autores and not anio %}hidden{% endif %}>
 
-            <label>
-                Autores
-                <input type="search"
-                       name="autores"
-                       value="{{ autores }}">
-            </label>
+            <form method="get" class="listado-formulario">
 
-            <label>
-                Año
-                <input type="number"
-                       name="anio"
-                       min="1900"
-                       max="2100"
-                       value="{{ anio }}">
-            </label>
+                <div class="listado-campo">
+                    <label for="pub-titulo">Título</label>
 
-            <div>
-                <button type="submit"
-                        class="pub-boton pub-primario">
-                    Buscar
-                </button>
+                    <div class="listado-input-icono">
+                        <i class="bi bi-search"></i>
+                        <input type="search"
+                               id="pub-titulo"
+                               name="titulo"
+                               value="{{ titulo }}"
+                               placeholder="Buscar por título">
+                    </div>
+                </div>
 
-                <a class="pub-boton"
-                   href="{% url 'publicaciones:lista' %}">
-                    Limpiar
-                </a>
+                <div class="listado-campo">
+                    <label for="pub-autores">Autores</label>
+
+                    <div class="listado-input-icono">
+                        <i class="bi bi-person"></i>
+                        <input type="search"
+                               id="pub-autores"
+                               name="autores"
+                               value="{{ autores }}"
+                               placeholder="Buscar por autores">
+                    </div>
+                </div>
+
+                <div class="listado-campo">
+                    <label for="pub-anio">Año</label>
+
+                    <div class="listado-input-icono">
+                        <i class="bi bi-calendar"></i>
+                        <input type="number"
+                               id="pub-anio"
+                               name="anio"
+                               min="1900"
+                               max="2100"
+                               value="{{ anio }}"
+                               placeholder="Ej. 2025">
+                    </div>
+                </div>
+
+                <div class="listado-acciones-filtro">
+
+                    <button type="submit" class="listado-boton-buscar">
+                        <i class="bi bi-search"></i>
+                        Buscar
+                    </button>
+
+                    <a href="{% url 'publicaciones:lista' %}"
+                       class="listado-boton-limpiar">
+                        <i class="bi bi-x-circle"></i>
+                        Limpiar
+                    </a>
+
+                </div>
+
+            </form>
+        </section>
+
+        <!-- CONTROLES DE TABLA -->
+        <div class="listado-controles-tabla">
+
+            <div class="listado-selector-pagina">
+                <form method="get" id="form-orden-publicaciones">
+
+                    <input type="hidden" name="titulo" value="{{ titulo }}">
+                    <input type="hidden" name="autores" value="{{ autores }}">
+                    <input type="hidden" name="anio" value="{{ anio }}">
+                    <input type="hidden" name="por_pagina" value="{{ por_pagina }}">
+
+                    <label for="orden-publicaciones">Ordenar por:</label>
+
+                    <select id="orden-publicaciones"
+                            name="orden"
+                            onchange="this.form.submit()">
+
+                        <option value="titulo_asc"
+                            {% if orden == "titulo_asc" %}selected{% endif %}>
+                            Título: A-Z
+                        </option>
+
+                        <option value="titulo_desc"
+                            {% if orden == "titulo_desc" %}selected{% endif %}>
+                            Título: Z-A
+                        </option>
+
+                        <option value="autores_asc"
+                            {% if orden == "autores_asc" %}selected{% endif %}>
+                            Autores: A-Z
+                        </option>
+
+                        <option value="autores_desc"
+                            {% if orden == "autores_desc" %}selected{% endif %}>
+                            Autores: Z-A
+                        </option>
+
+                        <option value="anio_desc"
+                            {% if orden == "anio_desc" %}selected{% endif %}>
+                            Año: más reciente
+                        </option>
+
+                        <option value="anio_asc"
+                            {% if orden == "anio_asc" %}selected{% endif %}>
+                            Año: más antiguo
+                        </option>
+
+                    </select>
+                </form>
             </div>
-        </form>
-    </section>
 
-    <!-- TABLA DE PUBLICACIONES -->
-    <section class="pub-panel pub-desborde">
-        <table class="pub-tabla">
-            <thead>
-                <tr>
-                    <th>Título</th>
-                    <th>Autores</th>
-                    <th>Referencia</th>
-                    <th>Año</th>
-                    <th>Proyectos</th>
-                    <th>Difusión</th>
-                    <th>Acciones</th>
-                </tr>
-            </thead>
+            <div class="listado-selector-pagina">
+                <form method="get">
 
-            <tbody>
-                {% for fila in filas %}
-                    {% with p=fila.obj %}
+                    <input type="hidden" name="titulo" value="{{ titulo }}">
+                    <input type="hidden" name="autores" value="{{ autores }}">
+                    <input type="hidden" name="anio" value="{{ anio }}">
+                    <input type="hidden" name="orden" value="{{ orden }}">
+
+                    <label for="por-pagina-publicaciones">Mostrar:</label>
+
+                    <select id="por-pagina-publicaciones"
+                            name="por_pagina"
+                            onchange="this.form.submit()">
+
+                        {% for cantidad in opciones_por_pagina %}
+                            <option value="{{ cantidad }}"
+                                {% if por_pagina == cantidad %}selected{% endif %}>
+                                {{ cantidad }}
+                            </option>
+                        {% endfor %}
+
+                    </select>
+                </form>
+            </div>
+
+        </div>
+
+        <!-- TABLA -->
+        <div class="gu-tabla-desplazable">
+
+            <table class="gu-tabla">
+
+                <thead>
+                    <tr>
+                        <th>Título</th>
+                        <th>Autores</th>
+                        <th>Referencia</th>
+                        <th>Año</th>
+                        <th>Proyectos</th>
+                        <th>Difusión</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for fila in filas %}
+                        {% with p=fila.obj %}
+                            <tr>
+
+                                <td>
+                                    <strong>{{ p.titulo }}</strong>
+                                </td>
+
+                                <td>
+                                    {{ p.autores|linebreaksbr }}
+                                </td>
+
+                                <td>
+                                    {{ p.referencia|default:"—" }}
+                                </td>
+
+                                <td>
+                                    {{ p.anio|default:"—" }}
+                                </td>
+
+                                <td>
+                                    {% for proyecto in p.proyectos.all %}
+                                        {{ proyecto.acronimo }}{% if not forloop.last %}, {% endif %}
+                                    {% empty %}
+                                        —
+                                    {% endfor %}
+                                </td>
+
+                                <td>
+                                    <span class="pub-etiqueta pub-{{ p.difusion|lower }}">
+                                        {{ p.get_difusion_display }}
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <div class="pub-acciones">
+
+                                        {% if fila.descargable %}
+                                            <a class="pub-boton"
+                                               href="{% url 'publicaciones:descargar' p.pk %}">
+                                                <i class="bi bi-download"></i>
+                                                Descargar
+                                            </a>
+                                        {% endif %}
+
+                                        {% if fila.editable %}
+
+                                            <a class="pub-boton"
+                                               href="{% url 'publicaciones:editar' p.pk %}">
+                                                <i class="bi bi-pencil-square"></i>
+                                                Editar
+                                            </a>
+
+                                            <form method="post"
+                                                  action="{% url 'publicaciones:eliminar' p.pk %}"
+                                                  onsubmit="return confirm('¿Eliminar esta publicación y su archivo?');">
+
+                                                {% csrf_token %}
+
+                                                <button type="submit"
+                                                        class="pub-boton pub-peligro">
+                                                    <i class="bi bi-trash"></i>
+                                                    Eliminar
+                                                </button>
+
+                                            </form>
+
+                                        {% endif %}
+
+                                    </div>
+                                </td>
+
+                            </tr>
+                        {% endwith %}
+
+                    {% empty %}
                         <tr>
-                            <td>
-                                <strong>{{ p.titulo }}</strong>
-                            </td>
-
-                            <td>
-                                {{ p.autores|linebreaksbr }}
-                            </td>
-
-                            <td>
-                                {{ p.referencia|default:"—" }}
-                            </td>
-
-                            <td>
-                                {{ p.anio|default:"—" }}
-                            </td>
-
-                            <td>
-                                {% for proyecto in p.proyectos.all %}
-                                    {{ proyecto.acronimo }}{% if not forloop.last %}, {% endif %}
-                                {% empty %}
-                                    —
-                                {% endfor %}
-                            </td>
-
-                            <!-- DIFUSIÓN CON COLOR Y PUNTO -->
-                            <td>
-                                <span class="pub-etiqueta pub-{{ p.difusion|lower }}">
-                                    {{ p.get_difusion_display }}
-                                </span>
-                            </td>
-
-                            <!-- ACCIONES -->
-                            <td>
-                                <div class="pub-acciones">
-                                    {% if fila.descargable %}
-                                        <a class="pub-boton"
-                                           href="{% url 'publicaciones:descargar' p.pk %}">
-                                            Descargar
-                                        </a>
-                                    {% else %}
-                                        <span class="pub-denegado">
-                                            Sin acceso al archivo
-                                        </span>
-                                    {% endif %}
-
-                                    {% if fila.editable %}
-                                        <a class="pub-boton"
-                                           href="{% url 'publicaciones:editar' p.pk %}">
-                                            Editar
-                                        </a>
-
-                                        <form method="post"
-                                              action="{% url 'publicaciones:eliminar' p.pk %}"
-                                              onsubmit="return confirm('¿Eliminar esta publicación y su archivo?');">
-                                            {% csrf_token %}
-
-                                            <button type="submit"
-                                                    class="pub-boton pub-peligro">
-                                                Eliminar
-                                            </button>
-                                        </form>
-                                    {% endif %}
-                                </div>
+                            <td colspan="7" class="gu-vacio">
+                                No se han encontrado publicaciones con esos criterios.
                             </td>
                         </tr>
-                    {% endwith %}
+                    {% endfor %}
 
-                {% empty %}
-                    <tr>
-                        <td colspan="7">
-                            No se encontraron publicaciones.
-                        </td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </section>
+                </tbody>
+            </table>
 
-    <!-- LEYENDA DE LOS NIVELES DE DIFUSIÓN -->
+        </div>
+
+        <!-- PAGINACIÓN -->
+        {% if pagina.paginator.num_pages > 1 %}
+            <div class="gu-paginacion">
+
+                <span>
+                    Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+                    · {{ total_resultados }} resultados
+                </span>
+
+                <div>
+
+                    {% if pagina.has_previous %}
+                        <a href="?{{ parametros_paginacion }}&amp;page={{ pagina.previous_page_number }}">
+                            <i class="bi bi-chevron-left"></i>
+                            Anterior
+                        </a>
+                    {% endif %}
+
+                    {% if pagina.has_next %}
+                        <a href="?{{ parametros_paginacion }}&amp;page={{ pagina.next_page_number }}">
+                            Siguiente
+                            <i class="bi bi-chevron-right"></i>
+                        </a>
+                    {% endif %}
+
+                </div>
+
+            </div>
+        {% endif %}
+
+    </div>
+
+    <!-- LEYENDA DE DIFUSIÓN -->
     <section class="pub-panel">
+
         <div class="pub-nota">
 
             <p>
@@ -198,7 +367,33 @@
             </p>
 
         </div>
+
     </section>
 
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const botonFiltros = document.getElementById("pub-toggle-filtros");
+    const panelFiltros = document.getElementById("pub-panel-filtros");
+
+    if (botonFiltros && panelFiltros) {
+
+        botonFiltros.addEventListener("click", function () {
+
+            panelFiltros.hidden = !panelFiltros.hidden;
+
+            botonFiltros.setAttribute(
+                "aria-expanded",
+                String(!panelFiltros.hidden)
+            );
+
+        });
+
+    }
+
+});
+</script>
+
 {% endblock %}

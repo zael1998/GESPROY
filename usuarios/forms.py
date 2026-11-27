@@ -36,16 +36,11 @@ class CrearInvestigadorForm(forms.ModelForm):
     )
 
     # ADMINISTRADOR: DESPLEGABLE SÍ / NO
-    is_staff = forms.TypedChoiceField(
-        label="Administrador",
-        choices=[
-            ("False", "No"),
-            ("True", "Sí"),
-        ],
-        coerce=lambda valor: valor == "True",
-        widget=forms.Select(),
-        initial="False",
-        required=True
+    roles = forms.ModelMultipleChoiceField(
+        label = "Roles asignados",
+        queryset=Rol.objects.all().order_by("nombre"),
+        widget=forms.CheckboxSelectMultiple(),
+        required=True,
     )
 
     class Meta:
@@ -56,7 +51,6 @@ class CrearInvestigadorForm(forms.ModelForm):
             "first_name",
             "email",
             "username",
-            "is_staff",
         ]
 
         labels = {
@@ -64,7 +58,6 @@ class CrearInvestigadorForm(forms.ModelForm):
             "first_name": "Nombre",
             "email": "Correo electrónico",
             "username": "Usuario",
-            "is_staff": "Administrador",
         }
 
         widgets = {
@@ -147,6 +140,7 @@ class CrearInvestigadorForm(forms.ModelForm):
     @transaction.atomic
     def save(self, commit=True):
         usuario = super().save(commit=False)
+        roles = list(self.cleaned_data["roles"])
 
         # Guardar contraseña cifrada
         usuario.set_password(
@@ -155,19 +149,15 @@ class CrearInvestigadorForm(forms.ModelForm):
 
         # Activar cuenta
         usuario.is_active = True
+        usuario.is_staff = any(rol.code == "ADMIN" for rol in roles)
 
         if commit:
             # 1. Primero guardamos el usuario para que tenga ID en base de datos
             usuario.save()
 
             # 2. Después asignamos los roles (siempre INVESTIGADOR, y ADMIN si marcó is_staff)
-            usuario.roles.add(Rol.objects.get(code="INVESTIGADOR"))
-            if usuario.is_staff:
-                usuario.roles.add(Rol.objects.get(code="ADMIN"))
-
-            # 3. Usamos get_or_create porque la señal ya lo creó al añadir INVESTIGADOR
-            Investigador.objects.get_or_create(
-                usuario=usuario
-            )
+            usuario.roles.set(roles)
+            if any(rol.code == "INVESTIGADOR" for rol in roles):
+                Investigador.objects.get_or_create(usuario=usuario)
 
         return usuario

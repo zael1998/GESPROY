@@ -30,9 +30,10 @@ from django.utils import timezone
 
 from django.views.decorators.http import require_POST
 
-from proyectos.models import Dedicacion, Proyecto
+from proyectos.models import Dedicacion, Proyecto, NivelConfidencialidad
 
 from usuarios.models import Investigador
+from usuarios.permisos import denegar_rol_activo, rol_activo_codigo
 
 from .calendario import mis_horas as _mis_horas_original
 
@@ -42,32 +43,20 @@ def _investigador_de_usuario(usuario):
 
     return Investigador.objects.filter(usuario=usuario).first()
 
-def _es_validador(usuario):
-
-    """Solo usuarios NO administradores habilitados expresamente.
-
-    La comprobación se usa en la vista, en los POST y en la navegación.
-
-    Nunca basta con ocultar botones en HTML.
-
-    """
-
-    if not usuario.is_authenticated or usuario.is_staff:
-
+def _es_validador(request):
+    """Solo usuarios habilitados expresamente cuando actúan con rol de investigador/usuario."""
+    usuario = request.user
+    if not usuario.is_authenticated or not usuario.is_active:
         return False
 
-    if usuario.tiene_rol("ADMIN"):
-
+    codigo = rol_activo_codigo(request)
+    if codigo in ("ADMIN", "GERENTE", "ADMINISTRATIVO", "VISOR"):
         return False
 
     return Investigador.objects.filter(
-
         usuario=usuario,
-
         usuario__is_active=True,
-
         puede_validar_horas=True,
-
     ).exists()
 
 def _asignaciones_del_validador(investigador):
@@ -100,52 +89,63 @@ def _asignaciones_del_validador(investigador):
 
     )
 
-def _registros_para_validar(usuario):
-
-    """NUNCA confiar en los IDs que llegan desde el navegador."""
-
+def _registros_para_validar(request):
+    """Devuelve únicamente los registros pendientes que el validador activo tiene asignados."""
     consulta = RegistroHoras.objects.all()
+    actual = _investigador_de_usuario(request.user)
 
-    actual = _investigador_de_usuario(usuario)
-
-    # Ni los administradores ni los investigadores normales pueden aprobar.
-    # Incluso si alguien activa accidentalmente su bandera en la BD,
-    # el rol de administrador queda excluido.
-    if not _es_validador(usuario) or actual is None:
-
+    if not _es_validador(request) or actual is None:
         return consulta.none()
 
-    return consulta.filter(Exists(_asignaciones_del_validador(actual))).exclude(
-
-        investigador_id=actual.pk
-
+    return (
+        consulta.filter(Exists(_asignaciones_del_validador(actual)))
+        .exclude(investigador_id=actual.pk)
+        .exclude(tarea__proyecto__confidencialidad=NivelConfidencialidad.RESTRINGIDO)
     )
 
-def _registros_para_informe(usuario):
 
+def _registros_para_informe(request):
     consulta = RegistroHoras.objects.all()
+    codigo = rol_activo_codigo(request)
 
-    actual = _investigador_de_usuario(usuario)
-
-    if usuario.is_staff:
-
+    if codigo in ("ADMIN", "GERENTE"):
         return consulta
 
-    if actual is None:
-
-        return consulta.none()
-
-    if _es_validador(usuario):
-
-        return consulta.filter(
-
-            Q(investigador_id=actual.pk)
-
-            | Q(Exists(_asignaciones_del_validador(actual)))
-
+    if codigo == "ADMINISTRATIVO":
+        return consulta.exclude(
+            tarea__proyecto__confidencialidad=NivelConfidencialidad.RESTRINGIDO
         )
 
-    return consulta.filter(investigador_id=actual.pk)
+    if codigo == "VISOR":
+        return consulta.filter(
+            tarea__proyecto__confidencialidad__in=(
+                NivelConfidencialidad.PUBLICO,
+                NivelConfidencialidad.CESGA,
+            )
+        )
+
+    actual = _investigador_de_usuario(request.user)
+    if actual is None:
+        return consulta.none()
+
+    proyectos_ip_interino = Dedicacion.objects.filter(
+        investigador=actual,
+        es_ip_interino=True,
+    ).values("proyecto_id")
+
+    filtro = (
+        Q(investigador_id=actual.pk)
+        | Q(tarea__proyecto__investigador_principal=actual)
+        | Q(tarea__proyecto_id__in=proyectos_ip_interino)
+    )
+    if _es_validador(request):
+        filtro |= Q(Exists(_asignaciones_del_validador(actual)))
+
+    return (
+        consulta.filter(filtro)
+        .exclude(tarea__proyecto__confidencialidad=NivelConfidencialidad.RESTRINGIDO)
+        .distinct()
+    )
 
 def _nombre(investigador):
 
@@ -172,6 +172,9 @@ def mis_horas_seguro(request):
     La transacción evita registrar solo parte de los días si uno está cerrado.
 
     """
+    if request.method == "POST" and rol_activo_codigo(request) in ("VISOR", "ADMINISTRATIVO"):
+        raise PermissionDenied("Tu rol activo no permite registrar horas")
+
 
     if request.method != "POST":
 
@@ -195,7 +198,7 @@ def inicio_horas(request):
 
     actual = _investigador_de_usuario(request.user)
 
-    puede_validar = _es_validador(request.user)
+    puede_validar = _es_validador(request)
 
     return render(
 
@@ -203,7 +206,7 @@ def inicio_horas(request):
 
         "horas/inicio_horas.html",
 
-        {"puede_validar": puede_validar},
+        {"puede_validar": puede_validar, "puede_imputar": rol_activo_codigo(request) not in ("VISOR", "ADMINISTRATIVO")},
 
     )
 
@@ -213,13 +216,13 @@ def validar_horas(request):
 
     actual = _investigador_de_usuario(request.user)
 
-    puede_validar = _es_validador(request.user)
+    puede_validar = _es_validador(request)
 
     if not puede_validar:
 
         raise PermissionDenied("No tienes permiso para validar horas.")
 
-    pendientes_qs = _registros_para_validar(request.user).filter(validado=False)
+    pendientes_qs = _registros_para_validar(request).filter(validado=False)
 
     proyecto_id = request.GET.get("proyecto", "")
 
@@ -229,7 +232,7 @@ def validar_horas(request):
 
     # Las opciones se generan a partir del conjunto permitido, nunca de todas
     # las personas y proyectos del centro para un validador normal.
-    opciones_qs = _registros_para_validar(request.user)
+    opciones_qs = _registros_para_validar(request)
 
     proyectos = Proyecto.objects.filter(
 
@@ -322,7 +325,7 @@ def validar_horas(request):
 @login_required
 
 @require_POST
-
+@denegar_rol_activo("VISOR", "ADMINISTRATIVO")
 def accion_validar(request):
 
     """Solo POST + CSRF; control real de permisos en cada registro."""
@@ -331,21 +334,15 @@ def accion_validar(request):
 
     # EXCEPCIÓN: el administrador puede REABRIR horas (no validarlas).
     # Todas las demás acciones exigen un validador expresamente designado.
+    es_admin_o_gerente = rol_activo_codigo(request) in ("ADMIN", "GERENTE")
+
     if accion == "reabrir":
+        if not es_admin_o_gerente:
+            raise PermissionDenied("Solo un administrador o gerente puede reabrir horas.")
+    elif not _es_validador(request):
+        raise PermissionDenied("Solo los validadores autorizados pueden validar horas.")
 
-        if not request.user.is_staff:
-
-            raise PermissionDenied("Solo un administrador puede reabrir horas.")
-
-    elif not _es_validador(request.user):
-
-        raise PermissionDenied(
-
-            "Solo los validadores autorizados pueden validar horas."
-
-        )
-
-    permitido = _registros_para_validar(request.user)
+    permitido = _registros_para_validar(request)
 
     if accion == "individual":
 
@@ -509,7 +506,7 @@ def accion_validar(request):
 
     elif accion == "reabrir":
 
-        if not request.user.is_staff:
+        if not es_admin_o_gerente:
 
             raise PermissionDenied("Solo un administrador puede reabrir horas.")
 
@@ -626,7 +623,7 @@ def informe_horas(request):
     if firmante_fecha is None:
         firmante_fecha_raw = ""
 
-    qs_permitidos = _registros_para_informe(request.user)
+    qs_permitidos = _registros_para_informe(request)
 
     proyectos = Proyecto.objects.filter(
 
@@ -798,7 +795,7 @@ def informe_horas(request):
 
         grupos.append(grupo)
 
-    puede_validar = _es_validador(request.user)
+    puede_validar = _es_validador(request)
 
     return render(request, "horas/informe_horas.html", {
 
@@ -836,7 +833,9 @@ def informe_horas(request):
 
         "puede_validar": puede_validar,
 
-        "puede_reabrir": request.user.is_staff,
+        "puede_reabrir": rol_activo_codigo(request) in ("ADMIN", "GERENTE"),
+        
+        "puede_editar_horas": rol_activo_codigo(request) in ("ADMIN", "GERENTE"),
 
         "fecha_impresion": timezone.localtime(),
         "firmante_nombre": firmante_nombre,

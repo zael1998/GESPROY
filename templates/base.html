@@ -69,7 +69,7 @@
                     {% endif %}
 
                     <div class="cuenta-usuario-cabecera" aria-label="Opciones de la cuenta">
-                        {% if request.user.is_staff or request.user.is_superuser %}
+                        {% if request.rol_activo and request.rol_activo_code == 'ADMIN' %}
                         <a href="{% url 'mi_cambiar_clave' %}"
                            class="cuenta-usuario-icono"
                            title="Cambiar mi contraseña"
@@ -94,7 +94,7 @@
                             {% else %}
                                 {{ request.user.username }}
                             {% endif %}
-                        {% if request.user.is_staff or request.user.is_superuser %}</a>{% else %}</span>{% endif %}
+                        {% if request.rol_activo and request.rol_activo_code == 'ADMIN' %}</a>{% else %}</span>{% endif %}
                     </div>
                 </div>
             {% endif %}
@@ -182,31 +182,33 @@
          Única navegación: no se duplican pestañas en las páginas.
          El acceso real también se verifica en las vistas Django.
     ==========================================-->
-    {% if request.resolver_match.namespace == 'horas' and request.resolver_match.url_name == 'inicio_horas' or request.resolver_match.namespace == 'horas' and request.resolver_match.url_name == 'mis_horas' or request.resolver_match.namespace == 'horas' and request.resolver_match.url_name == 'validar_horas' or request.resolver_match.namespace == 'horas' and request.resolver_match.url_name == 'informe_horas' %}
-        <nav class="gesproy-subnav" aria-label="Secciones de horas">
-            <div class="gesproy-subnav-contenido">
-                <span class="gesproy-subnav-titulo">Horas</span>
-                <a href="{% url 'horas:inicio_horas' %}"
-                   class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'inicio_horas' %}activo{% endif %}">
-                    <i class="bi bi-house"></i> Inicio
-                </a>
+    {% if request.resolver_match.namespace == 'horas' and request.resolver_match.url_name == 'inicio_horas' or request.resolver_match.namespace == 'horas' and request.resolver_match.url_name == 'mis_horas' or request.resolver_match.namespace == 'horas' and request.resolver_match.url_name == 'registrar_periodos' or request.resolver_match.namespace == 'horas' and request.resolver_match.url_name == 'validar_horas' or request.resolver_match.namespace == 'horas' and request.resolver_match.url_name == 'informe_horas' %}
+    <nav class="gesproy-subnav" aria-label="Secciones de horas">
+        <div class="gesproy-subnav-contenido">
+            <span class="gesproy-subnav-titulo">Horas</span>
+            <a href="{% url 'horas:inicio_horas' %}"
+               class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'inicio_horas' %}activo{% endif %}">
+                <i class="bi bi-house"></i> Inicio
+            </a>
+            {% if not request.rol_activo or request.rol_activo.code != 'VISOR' and request.rol_activo.code != 'ADMINISTRATIVO' %}
                 <a href="{% url 'horas:mis_horas' %}"
-                   class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'mis_horas' %}activo{% endif %}">
+                   class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'mis_horas' or request.resolver_match.url_name == 'registrar_periodos' %}activo{% endif %}">
                     <i class="bi bi-calendar-check"></i> Mis horas
                 </a>
-                {% if request.rol_activo and request.rol_activo.code == 'INVESTIGADOR' and request.user.investigador.puede_validar_horas %}
-                    <a href="{% url 'horas:validar_horas' %}"
-                       class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'validar_horas' %}activo{% endif %}">
-                        <i class="bi bi-check2-square"></i> Validar horas
-                    </a>
-                {% endif %}
-                <a href="{% url 'horas:informe_horas' %}"
-                   class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'informe_horas' %}activo{% endif %}">
-                    <i class="bi bi-bar-chart-line"></i> Informe
+            {% endif %}
+            {% if request.rol_activo and request.rol_activo.code == 'INVESTIGADOR' and request.user.investigador.puede_validar_horas or request.rol_activo and request.rol_activo.code == 'USUARIO' and request.user.investigador.puede_validar_horas %}
+                <a href="{% url 'horas:validar_horas' %}"
+                   class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'validar_horas' %}activo{% endif %}">
+                    <i class="bi bi-check2-square"></i> Validar horas
                 </a>
-            </div>
-        </nav>
-    {% endif %}
+            {% endif %}
+            <a href="{% url 'horas:informe_horas' %}"
+               class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'informe_horas' %}activo{% endif %}">
+                <i class="bi bi-bar-chart-line"></i> Informe
+            </a>
+        </div>
+    </nav>
+{% endif %}
     <!-- ==========================================
          NAVEGACIÓN SECUNDARIA DE ADMINISTRACIÓN
          Acceso a la pantalla nueva de validadores.
@@ -227,7 +229,7 @@
                         Gestión de usuarios
                     </a>
                     <a href="{% url 'gestion_validadores' %}"
-                       class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'gestion_validadores' or request.resolver_match.url_name == 'gestion_usuarios' or request.resolver_match.url_name == 'crear_usuario' or request.resolver_match.url_name == 'editar_usuario' or request.resolver_match.url_name == 'cambiar_clave_usuario' %}activo{% endif %}">
+                       class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'gestion_validadores' %}activo{% endif %}">
                         <i class="bi bi-person-check"></i>
                         Gestión de validadores
                     </a>
@@ -280,9 +282,9 @@
                     Denegados
                 </a>
                 <!-- AÑADIR PROYECTO: SOLO ADMINISTRADORES-->
-                {% if request.rol_activo and request.rol_activo.code == 'ADMIN' %}
+                {% if request.rol_activo and request.rol_activo.code != 'VISOR' %}
                     <a href="{% url 'crear_proyecto' %}"
-                       class="gesproy-subnav-enlace gesproy-subnav-enlace--anadir {% if request.resolver_match.url_name == 'crear_proyecto' %}activo{% endif %}">
+                        class="gesproy-subnav-enlace gesproy-subnav-enlace--anadir {% if request.resolver_match.url_name == 'crear_proyecto' %}activo{% endif %}">
                         <i class="bi bi-plus-circle"></i>
                         Añadir
                     </a>

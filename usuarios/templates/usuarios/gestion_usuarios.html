@@ -1,30 +1,227 @@
+
 {% extends "base.html" %}
 {% load static %}
+
 {% block title %}Gestión de usuarios · Gesproy{% endblock %}
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/gestion_usuarios.css' %}">{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/gestion_usuarios.css' %}">
+<link rel="stylesheet" href="{% static 'css/listado_proyectos.css' %}">
+{% endblock %}
+
 {% block content %}
+
 <section class="gu-pagina">
-    <div class="gu-migas"><a href="{% url 'panel_administracion' %}">Administración</a><i class="bi bi-chevron-right"></i><strong>Usuarios</strong></div>
+
+    <!-- MIGAS DE PAN -->
+    <div class="gu-migas">
+        <a href="{% url 'panel_administracion' %}">Administración</a>
+        <i class="bi bi-chevron-right"></i>
+        <strong>Usuarios</strong>
+    </div>
+
+    <!-- CABECERA -->
     <div class="gu-cabecera">
         <div>
-            <span class="gu-eyebrow"><i class="bi bi-people"></i> ADMINISTRACIÓN</span>
+            <span class="gu-eyebrow">
+                <i class="bi bi-people"></i> ADMINISTRACIÓN
+            </span>
             <h1>Gestión de usuarios</h1>
             <p>Consulta, crea y administra las cuentas de Gesproy.</p>
         </div>
-        <a href="{% url 'crear_usuario' %}" class="gu-boton gu-primario"><i class="bi bi-person-plus"></i> Nuevo usuario</a>
+
+        <div class="investigadores-cabecera-derecha">
+            <span class="listado-total">
+                {{ total_resultados }} resultados
+            </span>
+
+            <button type="button"
+                    class="listado-boton-filtros"
+                    id="toggle-filtros-usuarios">
+                <i class="bi bi-funnel"></i>
+                Filtros
+            </button>
+
+            <a href="{% url 'crear_usuario' %}"
+               class="gu-boton gu-primario">
+                <i class="bi bi-person-plus"></i>
+                Nuevo usuario
+            </a>
+        </div>
     </div>
-    {% if messages %}{% for mensaje in messages %}
-        <div class="gu-mensaje {% if 'error' in mensaje.tags %}gu-error{% endif %}" role="status">{{ mensaje }}</div>
-    {% endfor %}{% endif %}
+
+    <!-- MENSAJES -->
+    {% if messages %}
+        {% for mensaje in messages %}
+            <div class="gu-mensaje {% if 'error' in mensaje.tags %}gu-error{% endif %}"
+                 role="status">
+                {{ mensaje }}
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- TARJETA -->
     <div class="gu-tarjeta">
-        <form class="gu-buscador" method="get" role="search">
-            <label for="gu-query" class="gu-sr-only">Buscar usuarios</label>
-            <i class="bi bi-search"></i>
-            <input type="search" id="gu-query" name="q" value="{{ busqueda }}" placeholder="Buscar por nombre, usuario o correo">
-            <button type="submit" class="gu-boton gu-secundario">Buscar</button>
-            {% if busqueda %}<a class="gu-limpiar" href="{% url 'gestion_usuarios' %}">Limpiar</a>{% endif %}
-        </form>
+
+        <!-- FILTROS -->
+        <section class="listado-panel-filtros"
+                 id="panel-filtros-usuarios"
+                 {% if not busqueda and not tipo and not estado %}hidden{% endif %}>
+
+            <form method="get" class="listado-formulario">
+
+                <div class="listado-campo listado-campo-busqueda">
+                    <label for="gu-query">Buscar usuario</label>
+
+                    <div class="listado-input-icono">
+                        <i class="bi bi-search"></i>
+                        <input
+                            type="search"
+                            id="gu-query"
+                            name="q"
+                            value="{{ busqueda }}"
+                            placeholder="Buscar por nombre, usuario o correo">
+                    </div>
+                </div>
+
+                <div class="listado-campo">
+                    <label for="filtro-tipo">Tipo de cuenta</label>
+                    <select id="filtro-tipo" name="tipo">
+                        <option value="">Todos los tipos</option>
+                        <option value="superadmin"
+                            {% if tipo == "superadmin" %}selected{% endif %}>
+                            Superadmin
+                        </option>
+                        <option value="admin"
+                            {% if tipo == "admin" %}selected{% endif %}>
+                            Admin
+                        </option>
+                        <option value="investigador"
+                            {% if tipo == "investigador" %}selected{% endif %}>
+                            Investigador
+                        </option>
+                    </select>
+                </div>
+
+                <div class="listado-campo">
+                    <label for="filtro-estado">Estado</label>
+                    <select id="filtro-estado" name="estado">
+                        <option value="">Todos los estados</option>
+                        <option value="activa"
+                            {% if estado == "activa" %}selected{% endif %}>
+                            Activas
+                        </option>
+                        <option value="inactiva"
+                            {% if estado == "inactiva" %}selected{% endif %}>
+                            Inactivas
+                        </option>
+                    </select>
+                </div>
+
+                <div class="listado-acciones-filtro">
+                    <button type="submit" class="listado-boton-buscar">
+                        <i class="bi bi-search"></i>
+                        Buscar
+                    </button>
+
+                    <a href="{% url 'gestion_usuarios' %}"
+                       class="listado-boton-limpiar">
+                        <i class="bi bi-x-circle"></i>
+                        Limpiar
+                    </a>
+                </div>
+
+            </form>
+        </section>
+
+        <!-- CONTROLES DE TABLA -->
+        <div class="listado-controles-tabla">
+
+            <div class="listado-selector-pagina">
+                <form method="get" id="form-orden-usuarios">
+                    <input type="hidden" name="q" value="{{ busqueda }}">
+                    <input type="hidden" name="tipo" value="{{ tipo }}">
+                    <input type="hidden" name="estado" value="{{ estado }}">
+                    <input type="hidden" name="por_pagina" value="{{ por_pagina }}">
+
+                    <label for="orden-usuarios">Ordenar por:</label>
+
+                    <select id="orden-usuarios"
+                            name="orden"
+                            onchange="this.form.submit()">
+
+                        <option value="nombre_asc"
+                            {% if orden == "nombre_asc" %}selected{% endif %}>
+                            Nombre: A-Z
+                        </option>
+
+                        <option value="nombre_desc"
+                            {% if orden == "nombre_desc" %}selected{% endif %}>
+                            Nombre: Z-A
+                        </option>
+
+                        <option value="usuario_asc"
+                            {% if orden == "usuario_asc" %}selected{% endif %}>
+                            Usuario: A-Z
+                        </option>
+
+                        <option value="usuario_desc"
+                            {% if orden == "usuario_desc" %}selected{% endif %}>
+                            Usuario: Z-A
+                        </option>
+
+                        <option value="tipo_asc"
+                            {% if orden == "tipo_asc" %}selected{% endif %}>
+                            Tipo de cuenta
+                        </option>
+
+                        <option value="tipo_desc"
+                            {% if orden == "tipo_desc" %}selected{% endif %}>
+                            Tipo de cuenta: inverso
+                        </option>
+
+                        <option value="estado_asc"
+                            {% if orden == "estado_asc" %}selected{% endif %}>
+                            Estado: inactivas primero
+                        </option>
+
+                        <option value="estado_desc"
+                            {% if orden == "estado_desc" %}selected{% endif %}>
+                            Estado: activas primero
+                        </option>
+
+                    </select>
+                </form>
+            </div>
+
+            <div class="listado-selector-pagina">
+                <form method="get">
+                    <input type="hidden" name="q" value="{{ busqueda }}">
+                    <input type="hidden" name="tipo" value="{{ tipo }}">
+                    <input type="hidden" name="estado" value="{{ estado }}">
+                    <input type="hidden" name="orden" value="{{ orden }}">
+
+                    <label for="por-pagina-usuarios">Mostrar:</label>
+
+                    <select id="por-pagina-usuarios"
+                            name="por_pagina"
+                            onchange="this.form.submit()">
+                        {% for cantidad in opciones_por_pagina %}
+                            <option value="{{ cantidad }}"
+                                {% if por_pagina == cantidad %}selected{% endif %}>
+                                {{ cantidad }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </form>
+            </div>
+
+        </div>
+
+        <!-- TABLA -->
         <div class="gu-tabla-desplazable">
+
             <table class="gu-tabla">
                 <thead><tr><th>Usuario</th><th>Roles de Cuenta</th><th>Estado</th><th>Acciones</th></tr></thead>
                 <tbody>
@@ -36,26 +233,11 @@
                             <span><strong>{{ cuenta.get_full_name|default:cuenta.username }}</strong><small>@{{ cuenta.username }}{% if cuenta.email %} · {{ cuenta.email }}{% endif %}</small></span>
                         </div>
                     </td>
-                        <td>
-                            {% if cuenta.is_superuser %}
-                                <span class="gu-insignia gu-super"><i class="bi bi-shield-lock"></i> Superadmin</span>
-                            {% endif %}
-                            {% if cuenta.es_admin %}
-                                <span class="gu-insignia gu-admin"><i class="bi bi-shield-check"></i> Admin</span>
-                            {% endif %}
-                            {% if cuenta.es_administrativo %}
-                                <span class="gu-insignia gu-administrativo">Administrativo</span>
-                            {% endif %}
-                            {% if cuenta.es_gerente %}
-                                <span class="gu-insignia gu-administrativo">Gerente</span>
-                            {% endif %}
-                            {% if cuenta.es_visor %}
-                                <span class="gu-insignia gu-administrativo">Visor</span>
-                            {% endif %}
-                            {% if cuenta.es_investigador %}
-                                <span class="gu-insignia gu-normal">Investigador</span>
-                            {% endif %}
-                        </td>
+                    <td>
+                        {% if cuenta.is_superuser %}<span class="gu-insignia gu-super"><i class="bi bi-shield-lock"></i> Superadmin</span>
+                        {% elif cuenta.is_staff %}<span class="gu-insignia gu-admin"><i class="bi bi-shield-check"></i> Admin</span>
+                        {% else %}<span class="gu-insignia gu-normal">Investigador</span>{% endif %}
+                    </td>
                     <td>{% if cuenta.is_active %}<span class="gu-estado gu-activo">Activa</span>{% else %}<span class="gu-estado gu-inactivo">Inactiva</span>{% endif %}</td>
                     <td>
                         {% if cuenta.puede_administrarse %}
@@ -71,17 +253,59 @@
                 {% endfor %}
                 </tbody>
             </table>
+
         </div>
+
+        <!-- PAGINACIÓN -->
         {% if pagina.paginator.num_pages > 1 %}
-        <div class="gu-paginacion">
-            <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
-            <div>
-                {% if pagina.has_previous %}<a href="?q={{ busqueda|urlencode }}&amp;page={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
-                {% if pagina.has_next %}<a href="?q={{ busqueda|urlencode }}&amp;page={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+            <div class="gu-paginacion">
+
+                <span>
+                    Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+                    · {{ total_resultados }} resultados
+                </span>
+
+                <div>
+                    {% if pagina.has_previous %}
+                        <a href="?{{ parametros_paginacion }}&amp;page={{ pagina.previous_page_number }}">
+                            <i class="bi bi-chevron-left"></i>
+                            Anterior
+                        </a>
+                    {% endif %}
+
+                    {% if pagina.has_next %}
+                        <a href="?{{ parametros_paginacion }}&amp;page={{ pagina.next_page_number }}">
+                            Siguiente
+                            <i class="bi bi-chevron-right"></i>
+                        </a>
+                    {% endif %}
+                </div>
+
             </div>
-        </div>
         {% endif %}
+
     </div>
-    <p class="gu-nota"><i class="bi bi-info-circle"></i> Solo el superadministrador puede conceder o retirar el rol de administrador. Las cuentas técnicas se mantienen fuera de esta pantalla.</p>
+
+    <!-- NOTA INFORMATIVA -->
+    <p class="gu-nota">
+        <i class="bi bi-info-circle"></i>
+        Solo el superadministrador puede conceder o retirar el rol de administrador.
+        Las cuentas técnicas se mantienen fuera de esta pantalla.
+    </p>
+
 </section>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const botonFiltros = document.getElementById("toggle-filtros-usuarios");
+    const panelFiltros = document.getElementById("panel-filtros-usuarios");
+
+    if (botonFiltros && panelFiltros) {
+        botonFiltros.addEventListener("click", function () {
+            panelFiltros.hidden = !panelFiltros.hidden;
+        });
+    }
+});
+</script>
+
 {% endblock %}

@@ -1,142 +1,328 @@
 
 {% extends 'base.html' %}
+{% load static %}
 
-{% block title %}
-Proyectos finalizados
+{% block title %}Proyectos finalizados{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/listado_proyectos.css' %}">
 {% endblock %}
 
 {% block content %}
 
-<div class="proceso-contenedor">
+<div class="listado-contenedor">
 
     <!-- CABECERA -->
-    <div class="proceso-cabecera">
+    <div class="listado-cabecera">
 
-        <div>
+        <div class="listado-cabecera-texto">
+            <span class="listado-sobrelinea">GESTIÓN DE PROYECTOS</span>
             <h1>Proyectos finalizados</h1>
-
-            <p>
-                Consulta los proyectos que han concluido.
-            </p>
+            <p>Consulta los proyectos que han concluido.</p>
         </div>
 
-        <span class="proceso-total">
-            Total: {{ proyectos|length }}
-        </span>
+        <div class="listado-cabecera-derecha">
 
+            <span class="listado-total">
+                <i class="bi bi-folder2-open"></i>
+                Total: {{ total_resultados }}
+            </span>
+
+            <button type="button"
+                    id="toggle-filtros-finalizados"
+                    class="listado-boton-filtros"
+                    aria-expanded="false"
+                    aria-controls="panel-filtros-finalizados">
+                <i class="bi bi-funnel"></i>
+                Filtros
+                <i class="bi bi-chevron-down listado-filtros-flecha"></i>
+            </button>
+
+        </div>
     </div>
 
-    <!-- TABLA DE PROYECTOS -->
-    <div class="proceso-tabla-contenedor">
+    <!-- FILTROS -->
+    <section id="panel-filtros-finalizados"
+             class="listado-panel-filtros"
+             hidden>
 
-        <table class="proceso-tabla">
+        <form method="get" class="listado-formulario">
 
-            <thead>
-                <tr>
-                    <th>Acrónimo del proyecto</th>
-                    <th>Organismo</th>
-                    <th>Inicio / Fin</th>
-                    <th>Opciones</th>
-                </tr>
-            </thead>
+            <input type="hidden" name="por_pagina" value="{{ por_pagina }}">
 
-            <tbody>
+            <div class="listado-campo listado-campo-busqueda">
 
-                {% for proyecto in proyectos %}
+                <label for="buscar-finalizados">Buscar proyecto</label>
 
-                <tr>
+                <div class="listado-input-icono">
+                    <i class="bi bi-search"></i>
 
-                    <!-- ACRÓNIMO: ENLACE A LOS DETALLES -->
-                    <td class="proceso-acronimo">
+                    <input type="text"
+                           id="buscar-finalizados"
+                           name="q"
+                           value="{{ busqueda }}"
+                           placeholder="Acrónimo o nombre">
+                </div>
 
-                        {% include 'proyectos/componentes/acronimo_proyecto.html' with proyecto=proyecto %}
+            </div>
 
-                    </td>
+            <!-- FILTRO POR ORGANISMO -->
+            <div class="listado-campo">
 
-                    <!-- ORGANISMO -->
-                    <td>
-                        {{ proyecto.organismo.nombre|default:"—" }}
-                    </td>
+                <label for="filtro-organismo-finalizados">Organismo</label>
 
-                    <!-- FECHAS -->
-                    <td class="proceso-fechas">
+                <select name="organismo" id="filtro-organismo-finalizados">
+                    <option value="">Todos los organismos</option>
 
-                        <div>
-                            <span class="proceso-fecha-etiqueta">
-                                Inicio:
-                            </span>
+                    {% for organismo in organismos %}
+                        <option value="{{ organismo.pk }}"
+                            {% if organismo_actual == organismo.pk|stringformat:"s" %}selected{% endif %}>
+                            {{ organismo.nombre }}
+                        </option>
+                    {% endfor %}
 
-                            {{ proyecto.fecha_inicio|date:"d/m/Y"|default:"—" }}
-                        </div>
+                    <option value="sin_definir"
+                        {% if organismo_actual == "sin_definir" %}selected{% endif %}>
+                        Sin organismo
+                    </option>
+                </select>
 
-                        <div>
-                            <span class="proceso-fecha-etiqueta">
-                                Fin:
-                            </span>
+            </div>
 
-                            {{ proyecto.fecha_fin|date:"d/m/Y"|default:"—" }}
-                        </div>
+            <div class="listado-acciones-filtro">
 
-                    </td>
+                <button type="submit" class="listado-boton-buscar">
+                    <i class="bi bi-search"></i>
+                    Aplicar
+                </button>
 
-                    <!-- OPCIONES -->
-                    <td class="proceso-opciones">
+                <a href="?por_pagina={{ por_pagina }}&amp;orden={{ orden }}"
+                   class="listado-boton-limpiar">
+                    Limpiar
+                </a>
 
-                        <!-- REACTIVAR PROYECTO -->
-                        <a href="{% url 'reactivar_proyecto_finalizado' proyecto.id %}"
-                           class="boton-icono reactivar"
-                           title="Reactivar proyecto">
+            </div>
 
-                            <i class="bi bi-arrow-repeat"></i>
+        </form>
+    </section>
 
-                        </a>
+    <!-- TABLA -->
+    <div class="listado-tarjeta">
 
-                        <!-- FINANCIACIÓN POR LÍNEAS DE INVESTIGACIÓN -->
-                        {% if request.user.is_staff %}
+        <div class="listado-tabla-titulo">
 
-                            <a href="{% url 'financiacion_proyecto' proyecto.id %}"
-                               class="boton-icono financiacion"
-                               title="Gestionar financiación">
+            <div>
+                <h2>Proyectos finalizados</h2>
+                <p>Consulta de proyectos concluidos y sus fechas de ejecución</p>
+            </div>
 
-                                <i class="bi bi-cash-stack"></i>
+            <div class="listado-controles-tabla">
 
+                <!-- ORDENACIÓN -->
+                <form method="get" class="listado-selector-pagina">
+
+                    <input type="hidden" name="q" value="{{ busqueda }}">
+                    <input type="hidden" name="organismo" value="{{ organismo_actual }}">
+                    <input type="hidden" name="por_pagina" value="{{ por_pagina }}">
+
+                    <label for="orden-finalizados">Ordenar por:</label>
+
+                    <select name="orden"
+                            id="orden-finalizados"
+                            onchange="this.form.submit()">
+
+                        <option value="asc"
+                            {% if orden == "asc" %}selected{% endif %}>
+                            Acrónimo A → Z
+                        </option>
+
+                        <option value="desc"
+                            {% if orden == "desc" %}selected{% endif %}>
+                            Acrónimo Z → A
+                        </option>
+
+                        <option value="inicio_reciente"
+                            {% if orden == "inicio_reciente" %}selected{% endif %}>
+                            Inicio: más reciente
+                        </option>
+
+                        <option value="inicio_antiguo"
+                            {% if orden == "inicio_antiguo" %}selected{% endif %}>
+                            Inicio: más antiguo
+                        </option>
+
+                        <option value="fin_reciente"
+                            {% if orden == "fin_reciente" %}selected{% endif %}>
+                            Fin: más reciente
+                        </option>
+
+                        <option value="fin_antiguo"
+                            {% if orden == "fin_antiguo" %}selected{% endif %}>
+                            Fin: más antiguo
+                        </option>
+
+                    </select>
+                </form>
+
+                <!-- RESULTADOS POR PÁGINA -->
+                <form method="get" class="listado-selector-pagina">
+
+                    <input type="hidden" name="q" value="{{ busqueda }}">
+                    <input type="hidden" name="orden" value="{{ orden }}">
+                    <input type="hidden" name="organismo" value="{{ organismo_actual }}">
+
+                    <label for="por-pagina-finalizados">Mostrar:</label>
+
+                    <select name="por_pagina"
+                            id="por-pagina-finalizados"
+                            onchange="this.form.submit()">
+
+                        {% for cantidad in por_pagina_opciones %}
+                            <option value="{{ cantidad }}"
+                                {% if por_pagina == cantidad %}selected{% endif %}>
+                                {{ cantidad }}
+                            </option>
+                        {% endfor %}
+
+                    </select>
+                </form>
+
+            </div>
+        </div>
+
+        <!-- CONTENIDO DE LA TABLA -->
+        <div class="listado-tabla-desplazable">
+
+            <table class="listado-tabla">
+
+                <thead>
+                    <tr>
+                        <th>Acrónimo del proyecto</th>
+                        <th>Organismo</th>
+                        <th>Inicio / Fin</th>
+                        <th>Opciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for proyecto in proyectos %}
+
+                    <tr>
+
+                        <!-- ACRÓNIMO -->
+                        <td class="listado-celda-acronimo">
+                            {% include 'proyectos/componentes/acronimo_proyecto.html' with proyecto=proyecto %}
+                        </td>
+
+                        <!-- ORGANISMO -->
+                        <td class="listado-celda-organismo">
+                            {{ proyecto.organismo.nombre|default:"—" }}
+                        </td>
+
+                        <!-- FECHAS -->
+                        <td class="proceso-fechas">
+
+                            <div>
+                                <span class="proceso-fecha-etiqueta">Inicio:</span>
+                                {{ proyecto.fecha_inicio|date:"d/m/Y"|default:"—" }}
+                            </div>
+
+                            <div>
+                                <span class="proceso-fecha-etiqueta">Fin:</span>
+                                {{ proyecto.fecha_fin|date:"d/m/Y"|default:"—" }}
+                            </div>
+
+                        </td>
+
+                        <!-- OPCIONES ORIGINALES -->
+                        <td class="proceso-opciones">
+
+                            <a href="{% url 'reactivar_proyecto_finalizado' proyecto.id %}"
+                               class="boton-icono reactivar"
+                               title="Reactivar proyecto">
+                                <i class="bi bi-arrow-repeat"></i>
                             </a>
 
-                        {% endif %}
+                            {% if request.user.is_staff %}
 
-                        <!-- BORRAR PROYECTO -->
-                        {% if request.user.is_staff %}
+                                <a href="{% url 'financiacion_proyecto' proyecto.id %}"
+                                   class="boton-icono financiacion"
+                                   title="Gestionar financiación">
+                                    <i class="bi bi-cash-stack"></i>
+                                </a>
 
-                            <a href="{% url 'borrar_proyecto_finalizado' proyecto.id %}"
-                               class="boton-icono borrar"
-                               title="Borrar proyecto">
+                                <a href="{% url 'borrar_proyecto_finalizado' proyecto.id %}"
+                                   class="boton-icono borrar"
+                                   title="Borrar proyecto">
+                                    <i class="bi bi-trash"></i>
+                                </a>
 
-                                <i class="bi bi-trash"></i>
+                            {% endif %}
 
-                            </a>
+                        </td>
 
-                        {% endif %}
+                    </tr>
 
-                    </td>
+                    {% empty %}
 
-                </tr>
+                    <tr>
+                        <td colspan="4" class="listado-vacio">
+                            <i class="bi bi-folder2-open"></i>
+                            <strong>No hay proyectos finalizados</strong>
+                            <span>No se encontraron proyectos con estos criterios.</span>
+                        </td>
+                    </tr>
 
-                {% empty %}
+                    {% endfor %}
 
-                <tr>
-                    <td colspan="4" class="proceso-vacio">
-                        No hay proyectos finalizados.
-                    </td>
-                </tr>
+                </tbody>
+            </table>
 
-                {% endfor %}
+        </div>
 
-            </tbody>
+        <!-- PAGINACIÓN -->
+        <div class="listado-paginacion">
 
-        </table>
+            <span>
+                Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+                · {{ total_resultados }} resultados
+            </span>
+
+            <div>
+
+                {% if pagina.has_previous %}
+                    <a href="?pagina={{ pagina.previous_page_number }}&amp;q={{ busqueda|urlencode }}&amp;organismo={{ organismo_actual|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}">
+                        <i class="bi bi-chevron-left"></i> Anterior
+                    </a>
+                {% endif %}
+
+                {% if pagina.has_next %}
+                    <a href="?pagina={{ pagina.next_page_number }}&amp;q={{ busqueda|urlencode }}&amp;organismo={{ organismo_actual|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}">
+                        Siguiente <i class="bi bi-chevron-right"></i>
+                    </a>
+                {% endif %}
+
+            </div>
+        </div>
 
     </div>
-
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const boton = document.getElementById("toggle-filtros-finalizados");
+    const panel = document.getElementById("panel-filtros-finalizados");
+
+    if (boton && panel) {
+        boton.addEventListener("click", function () {
+            panel.hidden = !panel.hidden;
+            boton.setAttribute("aria-expanded", String(!panel.hidden));
+        });
+    }
+
+});
+</script>
 
 {% endblock %}

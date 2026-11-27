@@ -20,33 +20,70 @@
         {% endfor %}
     {% endif %}
 
-    <form method="get" class="gh-card gh-filters gh-no-print">
+    <form method="get" class="gh-card gh-filters gh-no-print" id="form-informe-horas">
         <h2>CRITERIOS DEL INFORME</h2>
+
         <div class="gh-grid-filters">
             <label>Desde
                 <input type="date" name="desde" value="{{ desde }}">
             </label>
+
             <label>Hasta
                 <input type="date" name="hasta" value="{{ hasta }}">
             </label>
-            <label>Proyecto
-                <select name="proyecto">
-                    <option value="">Todos los accesibles</option>
+
+            <label>Proyectos
+                <select name="proyecto"
+                        multiple
+                        size="1"
+                        class="gh-multi-select"
+                        data-all-value="__all__"
+                        aria-label="Seleccionar todos los proyectos o varios proyectos">
+
+                    <option value="__all__" {% if not proyecto_ids %}selected{% endif %}>
+                        Todos los proyectos
+                    </option>
+
                     {% for proyecto in proyectos %}
-                    <option value="{{ proyecto.pk }}" {% if proyecto_id == proyecto.pk|stringformat:'s' %}selected{% endif %}>{{ proyecto.acronimo }}</option>
+                    <option value="{{ proyecto.pk }}"
+                        {% if proyecto.pk|stringformat:'s' in proyecto_ids %}selected{% endif %}>
+                        {{ proyecto.acronimo }} · {{ proyecto.nombre }}
+                    </option>
                     {% endfor %}
                 </select>
+
+                <small>
+                    Puedes seleccionar varios proyectos. Si eliges «Todos los proyectos»,
+                    se incluyen todos los accesibles.
+                </small>
             </label>
-            <label>Investigador
-                <select name="investigador">
-                    <option value="">Todos los accesibles</option>
+
+            <label>Investigadores
+                <select name="investigador"
+                        multiple
+                        size="1"
+                        class="gh-multi-select"
+                        data-all-value="__all__"
+                        aria-label="Seleccionar todos los investigadores o varios investigadores">
+
+                    <option value="__all__" {% if not investigador_ids %}selected{% endif %}>
+                        Todos los investigadores
+                    </option>
+
                     {% for investigador in investigadores %}
-                    <option value="{{ investigador.pk }}" {% if investigador_id == investigador.pk|stringformat:'s' %}selected{% endif %}>
+                    <option value="{{ investigador.pk }}"
+                        {% if investigador.pk|stringformat:'s' in investigador_ids %}selected{% endif %}>
                         {{ investigador.usuario.get_full_name|default:investigador.usuario.username }}{% if not investigador.usuario.is_active %} (baja / inactivo){% endif %}
                     </option>
                     {% endfor %}
                 </select>
+
+                <small>
+                    Puedes seleccionar varios investigadores. Si eliges «Todos los investigadores»,
+                    se incluyen todos los accesibles.
+                </small>
             </label>
+
             <label>Validación
                 <select name="validacion">
                     <option value="todas" {% if validacion == 'todas' %}selected{% endif %}>Todas</option>
@@ -54,6 +91,7 @@
                     <option value="pendientes" {% if validacion == 'pendientes' %}selected{% endif %}>Pendientes</option>
                 </select>
             </label>
+
             <label>Agrupar por
                 <select name="agrupar">
                     <option value="proyecto" {% if agrupar == 'proyecto' %}selected{% endif %}>Proyecto</option>
@@ -61,6 +99,7 @@
                     <option value="tarea" {% if agrupar == 'tarea' %}selected{% endif %}>Tarea</option>
                 </select>
             </label>
+
             <label>Y dentro por
                 <select name="dentro">
                     <option value="tarea" {% if dentro == 'tarea' %}selected{% endif %}>Tarea</option>
@@ -68,6 +107,7 @@
                     <option value="proyecto" {% if dentro == 'proyecto' %}selected{% endif %}>Proyecto</option>
                 </select>
             </label>
+
             <label>Orden
                 <select name="orden">
                     <option value="horas" {% if orden == 'horas' %}selected{% endif %}>Más horas primero</option>
@@ -75,37 +115,85 @@
                     <option value="recientes" {% if orden == 'recientes' %}selected{% endif %}>Más recientes primero</option>
                 </select>
             </label>
+
             <label>Cada línea
                 <select name="detalle">
                     <option value="registros" {% if detalle == 'registros' %}selected{% endif %}>Un registro por línea</option>
                     <option value="resumen" {% if detalle == 'resumen' %}selected{% endif %}>Solo subtotales</option>
                 </select>
             </label>
+
+            <label>Proyectos en informes individuales
+                <select name="agrupar_proyectos">
+                    <option value="juntos"
+                        {% if agrupar_proyectos == 'juntos' %}selected{% endif %}>
+                        Varios proyectos en un mismo informe
+                    </option>
+                    <option value="separados"
+                        {% if agrupar_proyectos == 'separados' %}selected{% endif %}>
+                        Un informe independiente por proyecto
+                    </option>
+                </select>
+                <small>
+                    Este criterio solo se aplica al generar informes individuales por mes.
+                </small>
+            </label>
         </div>
+
         <div class="gh-grid-filters">
-            <label>Nombre de quien firma (opcional)
-                <input type="text" name="firmante_nombre" maxlength="120"
-                       value="{{ firmante_nombre }}" placeholder="Ej. Andrés Pérez">
+            <label>Nombre de quien firma el informe general (opcional)
+                <input type="text"
+                       name="firmante_nombre"
+                       maxlength="120"
+                       value="{{ firmante_nombre }}"
+                       placeholder="Nombre y apellidos">
             </label>
-            <label>Cargo de quien firma (opcional)
-                <input type="text" name="firmante_cargo" maxlength="120"
-                       value="{{ firmante_cargo }}" placeholder="Ej. Coordinador de departamento">
+
+            <label>Cargo de quien firma el informe general (opcional)
+                <input type="text"
+                       name="firmante_cargo"
+                       maxlength="120"
+                       value="{{ firmante_cargo }}"
+                       placeholder="Cargo">
             </label>
+
             <label>Fecha de firma (opcional)
                 <input type="date" name="firmante_fecha" value="{{ firmante_fecha_raw }}">
             </label>
         </div>
+
         <div class="gh-actions">
-            <button class="gh-btn gh-btn-primary" type="submit">Generar informe</button>
-            <a class="gh-btn gh-btn-muted" href="{% url 'horas:informe_horas' %}">Quitar filtros</a>
+            <button class="gh-btn gh-btn-primary"
+                    type="submit"
+                    name="modo"
+                    value="general">
+                Generar informe general
+            </button>
+
+            <button class="gh-btn gh-btn-primary"
+                    type="submit"
+                    name="modo"
+                    value="individuales">
+                Generar informes individuales por mes
+            </button>
+
+            <a class="gh-btn gh-btn-muted" href="{% url 'horas:informe_horas' %}">
+                Quitar filtros
+            </a>
         </div>
     </form>
 
     {% if filtros_invalidos %}
-        <p class="gh-warning">El intervalo de fechas es inválido. Comprueba «Desde» y «Hasta».</p>
+        <p class="gh-warning gh-no-print">
+            El intervalo de fechas es inválido. Comprueba «Desde» y «Hasta».
+        </p>
     {% endif %}
+
     {% if limitado %}
-        <p class="gh-warning">El detalle se limita a 5.000 registros para proteger el rendimiento. El total general sí incluye todos los registros del filtro; reduce el período para verlos todos.</p>
+        <p class="gh-warning gh-no-print">
+            El detalle mostrado se limita a 5.000 registros para proteger el rendimiento.
+            El total general sí incluye todos los registros del filtro; reduce el período para verlos todos.
+        </p>
     {% endif %}
 
     <div class="gh-print-header">
@@ -114,96 +202,396 @@
         <small>Período: {{ desde }} — {{ hasta }}</small>
     </div>
 
-    <div class="gh-table-scroll gh-card gh-report-card">
-        <table class="gh-table gh-report-table">
-            <thead>
-                <tr>
-                    <th>PROYECTO / TAREA / INVESTIGADOR</th>
-                    <th>FECHA</th>
-                    <th>DESCRIPCIÓN</th>
-                    <th>VALIDACIÓN</th>
-                    <th class="gh-right">HORAS</th>
-                    {% if puede_reabrir %}<th class="gh-no-print">ACCIÓN</th>{% endif %}
-                </tr>
-            </thead>
-            <tbody>
-                {% for grupo in grupos %}
-                <tr class="gh-group-row">
-                    <td><strong>{{ grupo.nombre }}</strong> ({{ grupo.cantidad }} registros)</td>
-                    <td></td><td></td><td></td>
-                    <td class="gh-right"><strong>{{ grupo.total|floatformat:2 }}</strong></td>
-                    {% if puede_reabrir %}<td class="gh-no-print"></td>{% endif %}
-                </tr>
-                    {% for subgrupo in grupo.subgrupos %}
-                    <tr class="gh-subgroup-row">
-                        <td>{{ subgrupo.nombre }} ({{ subgrupo.cantidad }})</td>
-                        <td></td><td></td><td></td>
-                        <td class="gh-right">{{ subgrupo.total|floatformat:2 }}</td>
-                        {% if puede_reabrir %}<td class="gh-no-print"></td>{% endif %}
-                    </tr>
-                        {% if detalle == 'registros' %}
-                            {% for registro in subgrupo.registros %}
+    {% if modo == 'individuales' %}
+
+        {% for informe in informes_mensuales %}
+            {% if not forloop.first %}
+                <div class="gh-page-break"></div>
+            {% endif %}
+
+            <section class="gh-card gh-report-card gh-month-report">
+                <header class="gh-month-heading">
+                    <div>
+                        <h2>Informe mensual de horas</h2>
+                        <p><strong>Investigador:</strong> {{ informe.nombre }}</p>
+                        <p><strong>Mes:</strong> {{ informe.mes_fecha|date:'F Y' }}</p>
+                    </div>
+
+                    <div class="gh-month-total">
+                        <strong>{{ informe.total|floatformat:2 }} h</strong>
+                        <span>{{ informe.cantidad }} registros</span>
+                    </div>
+                </header>
+
+                <div class="gh-table-scroll">
+                    <table class="gh-table gh-report-table">
+                        <thead>
                             <tr>
-                                <td>
-                                    <strong>{{ registro.tarea.proyecto.acronimo }}</strong> · {{ registro.tarea.nombre }}
-                                    <span class="gh-small">{{ registro.investigador.usuario.get_full_name|default:registro.investigador.usuario.username }}</span>
-                                </td>
-                                <td class="gh-nowrap">{{ registro.fecha|date:'d/m/Y' }}{% if registro.fecha_fin %} – {{ registro.fecha_fin|date:'d/m/Y' }}{% endif %}</td>
-                                <td>{{ registro.descripcion|default:'—' }}</td>
-                                <td class="gh-nowrap">
-                                    {% if registro.validado %}
-                                        <span class="gh-ok">Validado</span>
-                                        <span class="gh-small">{{ registro.fecha_validacion|date:'d/m/Y' }}</span>
-                                        <span class="gh-small">{{ registro.validado_por.username }}</span>
-                                    {% else %}
-                                        <span class="gh-pending">Pendiente</span>
-                                    {% endif %}
-                                </td>
-                                <td class="gh-right gh-nowrap">{{ registro.horas|floatformat:2 }}</td>
+                                <th>PROYECTO / TAREA</th>
+                                <th>FECHA</th>
+                                <th>DESCRIPCIÓN</th>
+                                <th>VALIDACIÓN</th>
+                                <th class="gh-right">HORAS</th>
                                 {% if puede_reabrir %}
-                                <td class="gh-no-print">
-                                    {% if registro.validado %}
-                                    <details class="gh-details">
-                                        <summary>Reabrir</summary>
-                                        <form action="{% url 'horas:accion_validar' %}" method="post">
-                                            {% csrf_token %}
-                                            <input type="hidden" name="accion" value="reabrir">
-                                            <input type="hidden" name="registro_id" value="{{ registro.pk }}">
-                                            <input type="text" name="motivo" placeholder="Motivo obligatorio" required maxlength="500">
-                                            <button type="submit" class="gh-btn gh-btn-small"
-                                                onclick="return confirm('¿Reabrir este registro? Dejará de estar validado.');">Confirmar</button>
-                                        </form>
-                                    </details>
-                                    {% endif %}
-                                </td>
+                                    <th class="gh-no-print">ACCIÓN</th>
                                 {% endif %}
                             </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for proyecto_informe in informe.proyectos %}
+                                <tr class="gh-subgroup-row">
+                                    <td colspan="4">
+                                        <strong>
+                                            {{ proyecto_informe.acronimo }} ·
+                                            {{ proyecto_informe.nombre }}
+                                        </strong>
+                                        ({{ proyecto_informe.cantidad }} registros)
+                                    </td>
+                                    <td class="gh-right">
+                                        <strong>{{ proyecto_informe.total|floatformat:2 }}</strong>
+                                    </td>
+                                    {% if puede_reabrir %}
+                                        <td class="gh-no-print"></td>
+                                    {% endif %}
+                                </tr>
+
+                                {% for registro in proyecto_informe.registros %}
+                                    <tr>
+                                        <td>
+                                            <strong>{{ registro.tarea.proyecto.acronimo }}</strong>
+                                            · {{ registro.tarea.nombre }}
+                                        </td>
+
+                                        <td class="gh-nowrap">
+                                            {{ registro.fecha|date:'d/m/Y' }}
+                                            {% if registro.fecha_fin %}
+                                                – {{ registro.fecha_fin|date:'d/m/Y' }}
+                                            {% endif %}
+                                        </td>
+
+                                        <td>{{ registro.descripcion|default:'—' }}</td>
+
+                                        <td class="gh-nowrap">
+                                            {% if registro.validado %}
+                                                <span class="gh-ok">Validado</span>
+                                                <span class="gh-small">{{ registro.fecha_validacion|date:'d/m/Y' }}</span>
+                                                <span class="gh-small">{{ registro.validado_por.username }}</span>
+                                            {% else %}
+                                                <span class="gh-pending">Pendiente</span>
+                                            {% endif %}
+                                        </td>
+
+                                        <td class="gh-right gh-nowrap">
+                                            {{ registro.horas|floatformat:2 }}
+                                        </td>
+
+                                        {% if puede_reabrir %}
+                                            <td class="gh-no-print">
+                                                {% if registro.validado %}
+                                                    <details class="gh-details">
+                                                        <summary>Reabrir</summary>
+                                                        <form action="{% url 'horas:accion_validar' %}" method="post">
+                                                            {% csrf_token %}
+                                                            <input type="hidden" name="accion" value="reabrir">
+                                                            <input type="hidden" name="registro_id" value="{{ registro.pk }}">
+                                                            <input type="text"
+                                                                   name="motivo"
+                                                                   placeholder="Motivo obligatorio"
+                                                                   required
+                                                                   maxlength="500">
+                                                            <button type="submit"
+                                                                    class="gh-btn gh-btn-small"
+                                                                    onclick="return confirm('¿Reabrir este registro? Dejará de estar validado.');">
+                                                                Confirmar
+                                                            </button>
+                                                        </form>
+                                                    </details>
+                                                {% endif %}
+                                            </td>
+                                        {% endif %}
+                                    </tr>
+                                {% endfor %}
+                            {% empty %}
+                                <tr>
+                                    <td colspan="{% if puede_reabrir %}6{% else %}5{% endif %}"
+                                        class="gh-empty-cell">
+                                        No hay registros para este informe.
+                                    </td>
+                                </tr>
                             {% endfor %}
+                        </tbody>
+
+                        <tfoot>
+                            <tr>
+                                <td colspan="4"><strong>Total del informe</strong></td>
+                                <td class="gh-right">
+                                    <strong>{{ informe.total|floatformat:2 }}</strong>
+                                </td>
+                                {% if puede_reabrir %}
+                                    <td class="gh-no-print"></td>
+                                {% endif %}
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div class="gh-signature-block">
+                    <p><strong>Firma del investigador:</strong></p>
+                    <div class="gh-signature-line"></div>
+                    <p><strong>Nombre:</strong> {{ informe.nombre }}</p>
+                    <p><strong>Mes:</strong> {{ informe.mes_fecha|date:'F Y' }}</p>
+                    <p class="gh-small">
+                        Espacio para firma manuscrita. Este documento no incorpora firma electrónica.
+                    </p>
+                </div>
+
+                <div class="gh-signature-block">
+                    <p><strong>Firma de quien emite el informe:</strong></p>
+                    <div class="gh-signature-line"></div>
+
+                    {% if firmante_nombre %}
+                        <p><strong>Nombre:</strong> {{ firmante_nombre }}</p>
+                    {% endif %}
+
+                    {% if firmante_cargo %}
+                        <p><strong>Cargo:</strong> {{ firmante_cargo }}</p>
+                    {% endif %}
+
+                    {% if firmante_fecha %}
+                        <p><strong>Fecha:</strong> {{ firmante_fecha|date:"d/m/Y" }}</p>
+                    {% endif %}
+
+                    <p class="gh-small">
+                        Espacio para firma manuscrita. Este documento no incorpora firma electrónica.
+                    </p>
+                </div>
+            </section>
+        {% empty %}
+            <div class="gh-card gh-empty-cell">
+                No hay registros que coincidan con los filtros seleccionados.
+            </div>
+        {% endfor %}
+
+    {% else %}
+
+        <div class="gh-table-scroll gh-card gh-report-card">
+            <table class="gh-table gh-report-table">
+                <thead>
+                    <tr>
+                        <th>PROYECTO / TAREA / INVESTIGADOR</th>
+                        <th>FECHA</th>
+                        <th>DESCRIPCIÓN</th>
+                        <th>VALIDACIÓN</th>
+                        <th class="gh-right">HORAS</th>
+                        {% if puede_reabrir %}
+                            <th class="gh-no-print">ACCIÓN</th>
                         {% endif %}
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for grupo in grupos %}
+                        <tr class="gh-group-row">
+                            <td>
+                                <strong>{{ grupo.nombre }}</strong>
+                                ({{ grupo.cantidad }} registros)
+                            </td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td class="gh-right">
+                                <strong>{{ grupo.total|floatformat:2 }}</strong>
+                            </td>
+                            {% if puede_reabrir %}
+                                <td class="gh-no-print"></td>
+                            {% endif %}
+                        </tr>
+
+                        {% for subgrupo in grupo.subgrupos %}
+                            <tr class="gh-subgroup-row">
+                                <td>{{ subgrupo.nombre }} ({{ subgrupo.cantidad }})</td>
+                                <td></td>
+                                <td></td>
+                                <td></td>
+                                <td class="gh-right">{{ subgrupo.total|floatformat:2 }}</td>
+                                {% if puede_reabrir %}
+                                    <td class="gh-no-print"></td>
+                                {% endif %}
+                            </tr>
+
+                            {% if detalle == 'registros' %}
+                                {% for registro in subgrupo.registros %}
+                                    <tr>
+                                        <td>
+                                            <strong>{{ registro.tarea.proyecto.acronimo }}</strong>
+                                            · {{ registro.tarea.nombre }}
+                                            <span class="gh-small">
+                                                {{ registro.investigador.usuario.get_full_name|default:registro.investigador.usuario.username }}
+                                            </span>
+                                        </td>
+
+                                        <td class="gh-nowrap">
+                                            {{ registro.fecha|date:'d/m/Y' }}
+                                            {% if registro.fecha_fin %}
+                                                – {{ registro.fecha_fin|date:'d/m/Y' }}
+                                            {% endif %}
+                                        </td>
+
+                                        <td>{{ registro.descripcion|default:'—' }}</td>
+
+                                        <td class="gh-nowrap">
+                                            {% if registro.validado %}
+                                                <span class="gh-ok">Validado</span>
+                                                <span class="gh-small">{{ registro.fecha_validacion|date:'d/m/Y' }}</span>
+                                                <span class="gh-small">{{ registro.validado_por.username }}</span>
+                                            {% else %}
+                                                <span class="gh-pending">Pendiente</span>
+                                            {% endif %}
+                                        </td>
+
+                                        <td class="gh-right gh-nowrap">
+                                            {{ registro.horas|floatformat:2 }}
+                                        </td>
+
+                                        {% if puede_reabrir %}
+                                            <td class="gh-no-print">
+                                                {% if registro.validado %}
+                                                    <details class="gh-details">
+                                                        <summary>Reabrir</summary>
+                                                        <form action="{% url 'horas:accion_validar' %}" method="post">
+                                                            {% csrf_token %}
+                                                            <input type="hidden" name="accion" value="reabrir">
+                                                            <input type="hidden" name="registro_id" value="{{ registro.pk }}">
+                                                            <input type="text"
+                                                                   name="motivo"
+                                                                   placeholder="Motivo obligatorio"
+                                                                   required
+                                                                   maxlength="500">
+                                                            <button type="submit"
+                                                                    class="gh-btn gh-btn-small"
+                                                                    onclick="return confirm('¿Reabrir este registro? Dejará de estar validado.');">
+                                                                Confirmar
+                                                            </button>
+                                                        </form>
+                                                    </details>
+                                                {% endif %}
+                                            </td>
+                                        {% endif %}
+                                    </tr>
+                                {% endfor %}
+                            {% endif %}
+                        {% endfor %}
+                    {% empty %}
+                        <tr>
+                            <td colspan="{% if puede_reabrir %}6{% else %}5{% endif %}"
+                                class="gh-empty-cell">
+                                No hay registros que coincidan con los filtros.
+                            </td>
+                        </tr>
                     {% endfor %}
-                {% empty %}
-                <tr>
-                    <td colspan="{% if puede_reabrir %}6{% else %}5{% endif %}" class="gh-empty-cell">
-                        No hay registros que coincidan con los filtros.
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-            <tfoot>
-                <tr>
-                    <td colspan="4"><strong>Total · {{ total_registros }} registros</strong></td>
-                    <td class="gh-right"><strong>{{ total_horas|floatformat:2 }}</strong></td>
-                    {% if puede_reabrir %}<td class="gh-no-print"></td>{% endif %}
-                </tr>
-            </tfoot>
-        </table>
-    </div>
-    <div class="gh-signatures">
-        <p><strong>Firma:</strong> ________________________________________</p>
-        {% if firmante_nombre %}<p><strong>Nombre:</strong> {{ firmante_nombre }}</p>{% endif %}
-        {% if firmante_cargo %}<p><strong>Cargo:</strong> {{ firmante_cargo }}</p>{% endif %}
-        {% if firmante_fecha %}<p><strong>Fecha:</strong> {{ firmante_fecha|date:"d/m/Y" }}</p>{% endif %}
-        <p class="gh-small">Documento preparado para su firma. No incluye una firma electrónica.</p>
-    </div>
+                </tbody>
+
+                <tfoot>
+                    <tr>
+                        <td colspan="4">
+                            <strong>Total · {{ total_registros }} registros</strong>
+                        </td>
+                        <td class="gh-right">
+                            <strong>{{ total_horas|floatformat:2 }}</strong>
+                        </td>
+                        {% if puede_reabrir %}
+                            <td class="gh-no-print"></td>
+                        {% endif %}
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <div class="gh-signatures">
+            <p><strong>Firma:</strong> ________________________________________</p>
+
+            {% if firmante_nombre %}
+                <p><strong>Nombre:</strong> {{ firmante_nombre }}</p>
+            {% endif %}
+
+            {% if firmante_cargo %}
+                <p><strong>Cargo:</strong> {{ firmante_cargo }}</p>
+            {% endif %}
+
+            {% if firmante_fecha %}
+                <p><strong>Fecha:</strong> {{ firmante_fecha|date:"d/m/Y" }}</p>
+            {% endif %}
+
+            <p class="gh-small">
+                Documento preparado para su firma. No incluye una firma electrónica.
+            </p>
+        </div>
+
+    {% endif %}
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+
+    document.querySelectorAll('.gh-multi-select').forEach(function (select) {
+
+        const valorTodos = '__all__';
+
+        let seleccionAnterior = new Set(
+            Array.from(select.selectedOptions).map(opcion => opcion.value)
+        );
+
+        select.addEventListener('change', function () {
+
+            const seleccionActual = new Set(
+                Array.from(select.selectedOptions).map(opcion => opcion.value)
+            );
+
+            const nuevasSelecciones = [...seleccionActual].filter(
+                valor => !seleccionAnterior.has(valor)
+            );
+
+            const opcionTodos = Array.from(select.options).find(
+                opcion => opcion.value === valorTodos
+            );
+
+            if (!opcionTodos) return;
+
+            const opcionesIndividuales = Array.from(select.options).filter(
+                opcion => opcion.value !== valorTodos
+            );
+
+            if (nuevasSelecciones.includes(valorTodos)) {
+
+                opcionesIndividuales.forEach(opcion => {
+                    opcion.selected = false;
+                });
+
+                opcionTodos.selected = true;
+
+            } else {
+
+                const hayIndividuales = opcionesIndividuales.some(
+                    opcion => opcion.selected
+                );
+
+                if (hayIndividuales) {
+                    opcionTodos.selected = false;
+                } else {
+                    opcionTodos.selected = true;
+                }
+            }
+
+            seleccionAnterior = new Set(
+                Array.from(select.selectedOptions).map(opcion => opcion.value)
+            );
+
+        });
+
+    });
+
+});
+</script>
+
 {% endblock %}

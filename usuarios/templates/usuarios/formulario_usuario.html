@@ -1,44 +1,368 @@
+
 {% extends "base.html" %}
 {% load static %}
+
 {% block title %}{{ titulo }} · Gesproy{% endblock %}
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/gestion_usuarios.css' %}">{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/gestion_usuarios.css' %}">
+
+<style>
+    /* Ancho y compactación exclusivos del formulario */
+    .gu-pagina.gu-estrecha {
+        width: calc(100% - 36px);
+        max-width: 1050px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    .gu-pagina.gu-estrecha .gu-migas {
+        margin-bottom: 8px;
+    }
+
+    .gu-pagina.gu-estrecha .gu-cabecera {
+        margin-bottom: 10px;
+    }
+
+    .gu-pagina.gu-estrecha .gu-cabecera h1 {
+        margin-bottom: 3px;
+    }
+
+    .gu-pagina.gu-estrecha .gu-cabecera p {
+        margin-bottom: 0;
+    }
+
+    .gu-pagina.gu-estrecha .gu-tarjeta {
+        padding: 15px 22px;
+    }
+
+    .gu-pagina.gu-estrecha .gu-tarjeta-titulo {
+        margin-bottom: 12px;
+    }
+
+    .gu-pagina.gu-estrecha .gu-formulario {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+    }
+
+    .gu-pagina.gu-estrecha .gu-campo {
+        min-width: 0;
+        margin: 0;
+    }
+
+    .gu-pagina.gu-estrecha .gu-campo label {
+        display: block;
+        margin-bottom: 3px;
+    }
+
+    .gu-pagina.gu-estrecha .gu-campo input,
+    .gu-pagina.gu-estrecha .gu-campo select,
+    .gu-pagina.gu-estrecha .gu-campo textarea {
+        width: 100%;
+        min-width: 0;
+        min-height: 34px;
+        box-sizing: border-box;
+    }
+
+    /* Distribución equilibrada */
+    .gu-pagina.gu-estrecha .gu-fila-dos {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        width: 100%;
+    }
+
+    .gu-pagina.gu-estrecha .gu-separador {
+        margin: 5px 0;
+    }
+
+    .gu-pagina.gu-estrecha .gu-form-subtitulo {
+        margin: 0;
+        font-size: 15px;
+    }
+
+    .gu-pagina.gu-estrecha .gu-ayuda-clave {
+        margin-top: 4px;
+    }
+
+    .gu-pagina.gu-estrecha .gu-nota-interna {
+        margin: 3px 0;
+    }
+
+    .gu-pagina.gu-estrecha .gu-pie-formulario {
+        display: flex;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 8px;
+    }
+
+    .gu-pagina.gu-estrecha .gu-campo small {
+        display: block;
+        margin-top: 3px;
+    }
+
+    .gu-pagina.gu-estrecha .gu-roles-campo ul {
+        list-style: none;
+        padding: 0;
+        margin: 4px 0 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+    }
+
+    .gu-pagina.gu-estrecha .gu-roles-campo label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin: 0;
+        font-weight: 500;
+    }
+
+    .gu-pagina.gu-estrecha .gu-roles-campo input[type="checkbox"] {
+        width: auto;
+        min-height: auto;
+    }
+
+    @media (max-width: 650px) {
+        .gu-pagina.gu-estrecha {
+            width: calc(100% - 24px);
+        }
+
+        .gu-pagina.gu-estrecha .gu-tarjeta {
+            padding: 13px;
+        }
+
+        .gu-pagina.gu-estrecha .gu-fila-dos {
+            grid-template-columns: 1fr;
+            gap: 9px;
+        }
+
+        .gu-pagina.gu-estrecha .gu-pie-formulario {
+            justify-content: stretch;
+        }
+
+        .gu-pagina.gu-estrecha .gu-pie-formulario .gu-boton {
+            flex: 1;
+            text-align: center;
+        }
+
+        
+    }
+</style>
+{% endblock %}
+
 {% block content %}
 <section class="gu-pagina gu-estrecha">
-    <div class="gu-migas"><a href="{% url 'panel_administracion' %}">Administración</a><i class="bi bi-chevron-right"></i><a href="{% url 'gestion_usuarios' %}">Usuarios</a><i class="bi bi-chevron-right"></i><strong>{{ titulo }}</strong></div>
-    <div class="gu-cabecera"><div><span class="gu-eyebrow"><i class="bi bi-person-gear"></i> CUENTAS</span><h1>{{ titulo }}</h1><p>{% if es_creacion %}Crea una cuenta y establece su nivel de acceso.{% else %}Edita los datos y permisos de esta cuenta.{% endif %}</p></div></div>
+
+    <div class="gu-migas">
+        <a href="{% url 'panel_administracion' %}">Administración</a>
+        <i class="bi bi-chevron-right"></i>
+        <a href="{% url 'gestion_usuarios' %}">Usuarios</a>
+        <i class="bi bi-chevron-right"></i>
+        <strong>{{ titulo }}</strong>
+    </div>
+
+    <div class="gu-cabecera">
+        <div>
+            <span class="gu-eyebrow">
+                <i class="bi bi-person-gear"></i> CUENTAS
+            </span>
+            <h1>{{ titulo }}</h1>
+            <p>
+                {% if es_creacion %}
+                    Crea una cuenta y establece su nivel de acceso.
+                {% else %}
+                    Edita los datos y permisos de esta cuenta.
+                {% endif %}
+            </p>
+        </div>
+    </div>
+
     <div class="gu-tarjeta">
-        <div class="gu-tarjeta-titulo"><i class="bi bi-person-vcard"></i> Datos de usuario</div>
+
+        <div class="gu-tarjeta-titulo">
+            <i class="bi bi-person-vcard"></i> Datos de usuario
+        </div>
+
         <form method="post" class="gu-formulario" novalidate>
             {% csrf_token %}
-            {% if formulario.non_field_errors %}<div class="gu-mensaje gu-error" role="alert">{{ formulario.non_field_errors }}</div>{% endif %}
-            {% if es_creacion %}
-            <div class="gu-campo"><label for="{{ formulario.username.id_for_label }}">Nombre de usuario</label>{{ formulario.username }}{{ formulario.username.errors }}</div>
-            {% else %}
-            <div class="gu-campo"><label>Nombre de usuario</label><div class="gu-valor-fijo">{{ objetivo.username }}</div></div>
+
+            {% if formulario.non_field_errors %}
+                <div class="gu-mensaje gu-error" role="alert">
+                    {{ formulario.non_field_errors }}
+                </div>
             {% endif %}
-            <div class="gu-dos-columnas">
-                <div class="gu-campo"><label for="{{ formulario.first_name.id_for_label }}">Nombre</label>{{ formulario.first_name }}{{ formulario.first_name.errors }}</div>
-                <div class="gu-campo"><label for="{{ formulario.last_name.id_for_label }}">Apellidos</label>{{ formulario.last_name }}{{ formulario.last_name.errors }}</div>
-                <div class="gu-campo"><label for="{{ formulario.dni.id_for_label }}">DNI/NIE</label>{{ formulario.dni }}{{ formulario.dni.errors }}</div>
+            {% if formulario.non_field_errors %}
+                <div class="gu-mensaje gu-error" role="alert">
+                    {{ formulario.non_field_errors }}
+                </div>
+            {% endif %}
+
+            <div class="gu-fila-dos">
+                {% if es_creacion %}
+                    <div class="gu-campo">
+                        <label for="{{ formulario.username.id_for_label }}">Nombre de usuario</label>
+                        {{ formulario.username }}
+                        {{ formulario.username.errors }}
+                    </div>
+                {% else %}
+                    <div class="gu-campo">
+                        <label>Nombre de usuario</label>
+                        <div class="gu-valor-fijo">{{ objetivo.username }}</div>
+                    </div>
+                {% endif %}
+
+                <div class="gu-campo">
+                    <label for="{{ formulario.dni.id_for_label }}">DNI/NIE</label>
+                    {{ formulario.dni }}
+                    {{ formulario.dni.errors }}
+                </div>
             </div>
-            <div class="gu-campo"><label for="{{ formulario.email.id_for_label }}">Correo electrónico</label>{{ formulario.email }}{{ formulario.email.errors }}</div>
-            <div class="gu-campo"><label for="{{ formulario.roles.id_for_label }}">Rol de la cuenta</label>{{ formulario.roles }}{{ formulario.roles.errors }}
-                {% if not request.user.is_superuser %}<small>Solo los superadministradores pueden nombrar o retirar administradores.</small>{% endif %}
+
+            <div class="gu-fila-dos">
+                <div class="gu-campo">
+                    <label for="{{ formulario.first_name.id_for_label }}">Nombre</label>
+                    {{ formulario.first_name }}
+                    {{ formulario.first_name.errors }}
+                </div>
+
+                <div class="gu-campo">
+                    <label for="{{ formulario.last_name.id_for_label }}">Apellidos</label>
+                    {{ formulario.last_name }}
+                    {{ formulario.last_name.errors }}
+                </div>
             </div>
+
+            <div class="gu-campo">
+                <label for="{{ formulario.email.id_for_label }}">Correo electrónico</label>
+                {{ formulario.email }}
+                {{ formulario.email.errors }}
+            </div>
+
+            <div class="gu-campo gu-roles-campo">
+                <label for="{{ formulario.roles.id_for_label }}">Roles de la cuenta</label>
+                {{ formulario.roles }}
+                {{ formulario.roles.errors }}
+                {% if not request.user.is_superuser %}
+                    <small>Solo los superadministradores pueden nombrar o retirar administradores.</small>
+                {% endif %}
+            </div>
+                <div class="gu-fila-dos">
+                    <div class="gu-campo">
+                        <label for="{{ formulario.username.id_for_label }}">Nombre de usuario</label>
+                        {{ formulario.username }}
+                        {{ formulario.username.errors }}
+                    </div>
+
+                    <div class="gu-campo">
+                        <label for="{{ formulario.rol_cuenta.id_for_label }}">Rol de la cuenta</label>
+                        {{ formulario.rol_cuenta }}
+                        {{ formulario.rol_cuenta.errors }}
+                        {% if not request.user.is_superuser %}
+                            <small>Solo los superadministradores pueden nombrar o retirar administradores.</small>
+                        {% endif %}
+                    </div>
+                </div>
+            {% else %}
+                <div class="gu-fila-dos">
+                    <div class="gu-campo">
+                        <label>Nombre de usuario</label>
+                        <div class="gu-valor-fijo">{{ objetivo.username }}</div>
+                    </div>
+
+                    <div class="gu-campo">
+                        <label for="{{ formulario.rol_cuenta.id_for_label }}">Rol de la cuenta</label>
+                        {{ formulario.rol_cuenta }}
+                        {{ formulario.rol_cuenta.errors }}
+                        {% if not request.user.is_superuser %}
+                            <small>Solo los superadministradores pueden nombrar o retirar administradores.</small>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endif %}
+
+            <div class="gu-fila-dos">
+                <div class="gu-campo">
+                    <label for="{{ formulario.first_name.id_for_label }}">Nombre</label>
+                    {{ formulario.first_name }}
+                    {{ formulario.first_name.errors }}
+                </div>
+
+                <div class="gu-campo">
+                    <label for="{{ formulario.last_name.id_for_label }}">Apellidos</label>
+                    {{ formulario.last_name }}
+                    {{ formulario.last_name.errors }}
+                </div>
+            </div>
+
+            <div class="gu-campo">
+                <label for="{{ formulario.email.id_for_label }}">Correo electrónico</label>
+                {{ formulario.email }}
+                {{ formulario.email.errors }}
+            </div>
+
             {% if es_creacion %}
+
                 <div class="gu-separador"></div>
+
                 <h2 class="gu-form-subtitulo">Contraseña inicial</h2>
-                <div class="gu-campo"><label for="{{ formulario.password1.id_for_label }}">Contraseña</label>{{ formulario.password1 }}{{ formulario.password1.errors }}{% if formulario.password1.help_text %}<div class="gu-ayuda-clave">{{ formulario.password1.help_text|safe }}</div>{% endif %}</div>
-                <div class="gu-campo"><label for="{{ formulario.password2.id_for_label }}">Confirmar contraseña</label>{{ formulario.password2 }}{{ formulario.password2.errors }}</div>
+
+                <div class="gu-fila-dos">
+                    <div class="gu-campo">
+                        <label for="{{ formulario.password1.id_for_label }}">Contraseña</label>
+                        {{ formulario.password1 }}
+                        {{ formulario.password1.errors }}
+
+                        {% if formulario.password1.help_text %}
+                            <div class="gu-ayuda-clave">
+                                {{ formulario.password1.help_text|safe }}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="gu-campo">
+                        <label for="{{ formulario.password2.id_for_label }}">Confirmar contraseña</label>
+                        {{ formulario.password2 }}
+                        {{ formulario.password2.errors }}
+                    </div>
+                </div>
+
             {% else %}
-                <div class="gu-campo gu-checkbox-linea"><label for="{{ formulario.is_active.id_for_label }}">{{ formulario.is_active }} <span>Cuenta activa (puede iniciar sesión)</span></label>{{ formulario.is_active.errors }}</div>
-                <p class="gu-nota-interna">Para cambiar la contraseña, usa la acción independiente de restablecimiento; no es necesario conocer la clave anterior.</p>
+
+                <div class="gu-campo gu-checkbox-linea">
+                    <label for="{{ formulario.is_active.id_for_label }}">
+                        {{ formulario.is_active }}
+                        <span>Cuenta activa (puede iniciar sesión)</span>
+                    </label>
+                    {{ formulario.is_active.errors }}
+                </div>
+
+                <p class="gu-nota-interna">
+                    Para cambiar la contraseña, usa la acción independiente de restablecimiento; no es necesario conocer la clave anterior.
+                </p>
+
             {% endif %}
+
             <div class="gu-pie-formulario">
-                <a href="{% url 'gestion_usuarios' %}" class="gu-boton gu-secundario">Cancelar</a>
-                {% if not es_creacion %}<a href="{% url 'cambiar_clave_usuario' objetivo.pk %}" class="gu-boton gu-secundario"><i class="bi bi-key"></i> Cambiar clave</a>{% endif %}
-                <button type="submit" class="gu-boton gu-primario"><i class="bi bi-check-circle"></i> {% if es_creacion %}Crear usuario{% else %}Guardar cambios{% endif %}</button>
+                <a href="{% url 'gestion_usuarios' %}" class="gu-boton gu-secundario">
+                    Cancelar
+                </a>
+
+                {% if not es_creacion %}
+                    <a href="{% url 'cambiar_clave_usuario' objetivo.pk %}" class="gu-boton gu-secundario">
+                        <i class="bi bi-key"></i> Cambiar clave
+                    </a>
+                {% endif %}
+
+                <button type="submit" class="gu-boton gu-primario">
+                    <i class="bi bi-check-circle"></i>
+                    {% if es_creacion %}Crear usuario{% else %}Guardar cambios{% endif %}
+                </button>
             </div>
+
         </form>
     </div>
 </section>

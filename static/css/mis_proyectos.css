@@ -228,3 +228,37 @@
         min-width: 760px;
     }
 }
+
+/* CABECERA EN UNA SOLA FILA */
+
+.mis-cabecera {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.mis-cabecera-derecha {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.mis-cabecera-derecha .mis-filtro,
+.mis-cabecera-derecha .mis-filtro-activo {
+    padding: 8px 12px;
+}
+
+@media (max-width: 850px) {
+    .mis-cabecera {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .mis-cabecera-derecha {
+        justify-content: flex-start;
+    }
+}

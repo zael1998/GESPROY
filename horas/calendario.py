@@ -22,6 +22,8 @@ from django.db import transaction
 
 from django.db.models import Q, Sum, Exists, OuterRef
 
+from django.core.paginator import Paginator
+
 from django.shortcuts import redirect, render
 
 from django.urls import reverse
@@ -575,18 +577,382 @@ def proyectos_del_investigador(investigador):
 # PÁGINA PRINCIPAL: MIS HORAS
 # ==========================================
 @login_required
-
 def mis_horas(request):
 
     investigador = Investigador.objects.filter(
-
         usuario=request.user
-
     ).first()
 
     mes = obtener_mes(request)
-
     proyectos = proyectos_del_investigador(investigador)
+
+    # ==========================================
+    # PRESELECCIONAR PROYECTO Y TAREA
+    # ==========================================
+    inicial = {}
+
+    if request.method == "GET":
+
+        proyecto_id = request.GET.get("proyecto")
+        tarea_id = request.GET.get("tarea")
+
+        proyecto_seleccionado = (
+            proyectos.filter(pk=proyecto_id).first()
+            if proyecto_id and proyecto_id.isdigit()
+            else None
+        )
+
+        if proyecto_seleccionado is not None:
+
+            inicial["proyecto"] = proyecto_seleccionado.pk
+
+            if tarea_id and tarea_id.isdigit():
+
+                tarea_seleccionada = Tarea.objects.filter(
+                    pk=tarea_id,
+                    proyecto=proyecto_seleccionado,
+                    finalizada=False
+                ).first()
+
+                if tarea_seleccionada is not None:
+                    inicial["tarea"] = tarea_seleccionada.pk
+
+    formulario = ImputarHorasForm(
+        request.POST or None,
+        investigador=investigador,
+        proyectos=proyectos,
+        mes=mes,
+        initial=inicial
+    )
+
+    # ==========================================
+    # GUARDAR HORAS DIARIAS
+    # ==========================================
+    if request.method == "POST":
+
+        if investigador is None:
+            raise PermissionDenied(
+                "Tu usuario no tiene un perfil de investigador."
+            )
+
+        if formulario.is_valid():
+
+            datos = formulario.cleaned_data
+
+            registros_nuevos = [
+                RegistroHoras(
+                    investigador=investigador,
+                    tarea=datos["tarea"],
+                    fecha=fecha,
+                    fecha_fin=None,
+                    horas=datos["horas"],
+                    descripcion=datos["descripcion"]
+                )
+                for fecha in datos["fechas"]
+            ]
+
+            try:
+                with transaction.atomic():
+
+                    Investigador.objects.select_for_update().get(
+                        pk=investigador.pk
+                    )
+
+                    RegistroHoras.objects.bulk_create(registros_nuevos)
+
+            except ValidationError as error:
+
+                messages.error(
+                    request,
+                    "No se han guardado las horas: "
+                    + "; ".join(error.messages)
+                )
+
+            else:
+
+                cantidad = len(registros_nuevos)
+
+                messages.success(
+                    request,
+                    f"Se han registrado correctamente "
+                    f"{cantidad} día(s) de trabajo."
+                )
+
+                if formulario.excesos_jornada:
+
+                    detalles = ", ".join(
+                        f"{fecha:%d/%m/%Y}: {total:g} h"
+                        for fecha, total
+                        in formulario.excesos_jornada[:4]
+                    )
+
+                    restantes = (
+                        len(formulario.excesos_jornada) - 4
+                    )
+
+                    if restantes > 0:
+                        detalles += (
+                            f" (y {restantes} día(s) más)"
+                        )
+
+                    messages.warning(
+                        request,
+                        f"Aviso: has superado la jornada "
+                        f"orientativa de "
+                        f"{JORNADA_ORIENTATIVA_HORAS:g} "
+                        f"horas en {detalles}. "
+                        "Las horas se han guardado correctamente."
+                    )
+
+                url = reverse("horas:mis_horas")
+
+                return redirect(
+                    f"{url}?mes={mes:%Y-%m}"
+                )
+
+    # ==========================================
+    # REGISTROS DEL MES
+    # ==========================================
+    if investigador is not None:
+
+        registros_todos = list(
+            RegistroHoras.objects.filter(
+                investigador=investigador,
+                fecha__year=mes.year,
+                fecha__month=mes.month
+            )
+            .select_related("tarea__proyecto")
+            .annotate(
+                tiene_historial=Exists(
+                    HistorialValidacionHoras.objects.filter(
+                        registro_id=OuterRef("pk")
+                    )
+                )
+            )
+            .order_by("-fecha", "-pk")
+        )
+
+    else:
+        registros_todos = []
+
+    # ==========================================
+    # COMPROBAR PERMISOS DE EDICIÓN
+    # ==========================================
+    proyectos_cerrados = set()
+
+    if investigador is not None:
+
+        proyectos_cerrados = set(
+            CierreMensualHoras.objects.filter(
+                investigador=investigador,
+                anio=mes.year,
+                mes=mes.month
+            ).values_list("proyecto_id", flat=True)
+        )
+
+    for registro in registros_todos:
+
+        registro.puede_modificar = (
+            not registro.validado
+            and registro.tarea.proyecto.estado == "PROCESO"
+            and registro.tarea.proyecto_id not in proyectos_cerrados
+        )
+
+        registro.puede_eliminar = (
+            registro.puede_modificar
+            and not registro.tiene_historial
+        )
+
+    # ==========================================
+    # RESUMEN MENSUAL
+    # Se calcula con TODOS los registros,
+    # no solamente con los de la página actual.
+    # ==========================================
+    horas_mes = sum(
+        (registro.horas for registro in registros_todos),
+        Decimal("0.00")
+    )
+
+    # Solo contamos los días de registros individuales.
+    dias_trabajados = len({
+        registro.fecha
+        for registro in registros_todos
+        if registro.fecha_fin is None
+    })
+
+    # ==========================================
+    # CAPACIDAD MENSUAL
+    # ==========================================
+    capacidad_mes = capacidad_mensual(
+        mes.year,
+        mes.month
+    )
+
+    horas_restantes = capacidad_mes - horas_mes
+
+    # ==========================================
+    # HORAS MOSTRADAS EN CADA DÍA DEL CALENDARIO
+    # ==========================================
+    horas_por_dia = defaultdict(
+        lambda: Decimal("0.00")
+    )
+
+    for registro in registros_todos:
+
+        # No asignamos todas las horas de un periodo
+        # a su fecha de inicio.
+        if registro.fecha_fin is None:
+            horas_por_dia[registro.fecha] += registro.horas
+
+    # ==========================================
+    # CALENDARIO LABORAL
+    # ==========================================
+    festivos = {
+        festivo.fecha: festivo.nombre
+        for festivo in Festivo.objects.filter(
+            fecha__year=mes.year,
+            fecha__month=mes.month
+        )
+    }
+
+    hoy = timezone.localdate()
+
+    calendario = calendar.Calendar(firstweekday=0)
+
+    semanas = []
+
+    for semana in calendario.monthdatescalendar(
+        mes.year,
+        mes.month
+    ):
+
+        dias = []
+
+        for fecha in semana:
+
+            es_mes_actual = (
+                fecha.year == mes.year
+                and fecha.month == mes.month
+            )
+
+            es_festivo = fecha in festivos
+            es_fin_semana = fecha.weekday() >= 5
+            es_futuro = fecha > hoy
+
+            bloqueado = (
+                not es_mes_actual
+                or es_festivo
+                or es_fin_semana
+                or es_futuro
+            )
+
+            dias.append({
+                "fecha": fecha,
+                "numero": fecha.day,
+                "es_mes_actual": es_mes_actual,
+                "es_festivo": es_festivo,
+                "nombre_festivo": festivos.get(
+                    fecha,
+                    ""
+                ),
+                "es_fin_semana": es_fin_semana,
+                "es_futuro": es_futuro,
+                "es_hoy": fecha == hoy,
+                "bloqueado": bloqueado,
+                "horas": horas_por_dia.get(
+                    fecha,
+                    Decimal("0.00")
+                ),
+            })
+
+        semanas.append(dias)
+
+    # ==========================================
+    # MESES ANTERIOR Y SIGUIENTE
+    # ==========================================
+    mes_anterior = (
+        mes - timedelta(days=1)
+    ).replace(day=1)
+
+    if mes.month == 12:
+
+        mes_siguiente = date(
+            mes.year + 1,
+            1,
+            1
+        )
+
+    else:
+
+        mes_siguiente = date(
+            mes.year,
+            mes.month + 1,
+            1
+        )
+
+    # ==========================================
+    # TAREAS DISPONIBLES
+    # ==========================================
+    tareas_disponibles = Tarea.objects.filter(
+        proyecto__in=proyectos,
+        finalizada=False
+    ).order_by(
+        "proyecto__acronimo",
+        "nombre"
+    )
+
+    opciones_tareas = [
+        {
+            "id": tarea.pk,
+            "proyecto_id": tarea.proyecto_id,
+            "nombre": tarea.nombre,
+        }
+        for tarea in tareas_disponibles
+    ]
+
+    # ==========================================
+    # PAGINACIÓN DE LOS REGISTROS
+    # ==========================================
+    paginador = Paginator(
+        registros_todos,
+        10
+    )
+
+    # get_page() gestiona páginas incorrectas
+    # o valores no numéricos sin provocar un error.
+    registros_pagina = paginador.get_page(
+        request.GET.get("page")
+    )
+
+    # ==========================================
+    # MOSTRAR HTML
+    # ==========================================
+    return render(
+        request,
+        "horas/mis_horas.html",
+        {
+            "investigador": investigador,
+            "formulario": formulario,
+
+            # La plantilla recibe únicamente la página actual.
+            "registros": registros_pagina,
+
+            # El total corresponde a todos los registros del mes.
+            "total_registros": paginador.count,
+
+            "horas_mes": horas_mes,
+            "capacidad_mes": capacidad_mes,
+            "horas_restantes": horas_restantes,
+            "control_mensual_activo": control_activo(),
+            "dias_trabajados": dias_trabajados,
+            "semanas": semanas,
+            "mes": mes,
+            "mes_iso": mes.strftime("%Y-%m"),
+            "mes_anterior": mes_anterior,
+            "mes_siguiente": mes_siguiente,
+            "opciones_tareas": opciones_tareas,
+        }
+    )
 
 # ==========================================
 # PRESELECCIONAR PROYECTO Y TAREA

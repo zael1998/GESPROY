@@ -1,13 +1,238 @@
+
 {% extends "base.html" %}
 {% load static %}
+
 {% block title %}{{ titulo_pagina }} - Gesproy{% endblock %}
-{% block extra_css %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/publicaciones.css' %}">{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/publicaciones.css' %}">
+
+<style>
+    .pub-formulario-pagina {
+        width: min(100% - 32px, 1100px);
+        max-width: 1100px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    .pub-formulario-pagina > h1 {
+        margin-bottom: 14px;
+    }
+
+    .pub-formulario {
+        padding: 22px 26px;
+    }
+
+    .pub-formulario .pub-aclaracion {
+        margin: 0 0 18px;
+        padding-bottom: 13px;
+        border-bottom: 1px solid rgba(128, 128, 128, .2);
+    }
+
+    .pub-formulario form {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 22px;
+        row-gap: 9px;
+        align-items: start;
+    }
+
+    .pub-formulario .pub-campo {
+        min-width: 0;
+        margin: 0 !important;
+        padding: 0;
+        align-self: start;
+    }
+
+    /* Columna izquierda */
+    .pub-formulario .pub-campo-archivo {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .pub-formulario .pub-campo-titulo {
+        grid-column: 1;
+        grid-row: 2;
+    }
+
+    .pub-formulario .pub-campo-autores {
+        grid-column: 1;
+        grid-row: 3;
+    }
+
+    .pub-formulario .pub-campo-referencia {
+        grid-column: 1;
+        grid-row: 4;
+    }
+
+    /* Columna derecha */
+    .pub-formulario .pub-campo-anio {
+        grid-column: 2;
+        grid-row: 1;
+    }
+
+    .pub-formulario .pub-campo-difusion {
+        grid-column: 2;
+        grid-row: 2;
+    }
+
+    .pub-formulario .pub-campo-proyectos {
+        grid-column: 2;
+        grid-row: 3;
+    }
+
+    /* Etiquetas y controles */
+    .pub-formulario .pub-campo label {
+        display: block;
+        margin: 0 0 5px;
+    }
+
+    .pub-formulario .pub-campo input,
+    .pub-formulario .pub-campo select,
+    .pub-formulario .pub-campo textarea {
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+
+    /* Proyectos */
+    .pub-formulario .pub-campo-proyectos textarea,
+    .pub-formulario .pub-campo-proyectos select[multiple] {
+        min-height: 150px;
+        height: 150px;
+        resize: vertical;
+    }
+
+    /* Autores */
+    .pub-formulario .pub-campo-autores textarea {
+        min-height: 90px;
+        height: 90px;
+        resize: vertical;
+    }
+
+    /* Referencia */
+    .pub-formulario .pub-campo-referencia textarea {
+        min-height: 65px;
+        height: 65px;
+        resize: vertical;
+    }
+
+    .pub-formulario .pub-campo small {
+        display: block;
+        margin-top: 4px;
+    }
+
+    .pub-formulario .pub-error {
+        display: block;
+        margin-top: 4px;
+    }
+
+    .pub-formulario .pub-error:has(ul) {
+        grid-column: 1 / -1;
+    }
+
+    /* Botones */
+    .pub-formulario .pub-acciones {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-top: 8px;
+        padding-top: 15px;
+        border-top: 1px solid rgba(128, 128, 128, .2);
+    }
+
+    /* Móviles */
+    @media (max-width: 650px) {
+        .pub-formulario-pagina {
+            width: min(100% - 20px, 1100px);
+        }
+
+        .pub-formulario {
+            padding: 17px;
+        }
+
+        .pub-formulario form {
+            grid-template-columns: 1fr;
+            row-gap: 9px;
+        }
+
+        .pub-formulario .pub-campo-archivo,
+        .pub-formulario .pub-campo-titulo,
+        .pub-formulario .pub-campo-autores,
+        .pub-formulario .pub-campo-referencia,
+        .pub-formulario .pub-campo-anio,
+        .pub-formulario .pub-campo-difusion,
+        .pub-formulario .pub-campo-proyectos {
+            grid-column: 1;
+            grid-row: auto;
+        }
+
+        .pub-formulario .pub-acciones {
+            grid-column: 1;
+            flex-wrap: wrap;
+        }
+    }
+</style>
+{% endblock %}
+
 {% block content %}
-<div class="pub-contenedor pub-formulario-pagina"><h1>{{ titulo_pagina }}</h1><section class="pub-panel pub-formulario">
-<p class="pub-aclaracion">Una publicación puede asociarse a varios proyectos y aparecer en la ficha de todos ellos.</p>
-<form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
-{% if formulario.non_field_errors %}<div class="pub-error">{{ formulario.non_field_errors }}</div>{% endif %}
-{% for campo in formulario %}<div class="pub-campo"><label for="{{ campo.id_for_label }}">{{ campo.label }}{% if campo.field.required %} *{% endif %}</label>{{ campo }}{% if campo.help_text %}<small>{{ campo.help_text }}</small>{% endif %}{% for error in campo.errors %}<span class="pub-error">{{ error }}</span>{% endfor %}</div>{% endfor %}
-<div class="pub-acciones"><button class="pub-boton pub-primario" type="submit">Guardar publicación</button><a class="pub-boton" href="{% url 'publicaciones:lista' %}">Cancelar</a></div></form>
-</section></div>
+<div class="pub-contenedor pub-formulario-pagina">
+
+    <h1>{{ titulo_pagina }}</h1>
+
+    <section class="pub-panel pub-formulario">
+
+        <p class="pub-aclaracion">
+            Una publicación puede asociarse a varios proyectos y aparecer en la ficha de todos ellos.
+        </p>
+
+        <form method="post" enctype="multipart/form-data" novalidate>
+            {% csrf_token %}
+
+            {% if formulario.non_field_errors %}
+                <div class="pub-error">
+                    {{ formulario.non_field_errors }}
+                </div>
+            {% endif %}
+
+            {% for campo in formulario %}
+                <div class="pub-campo pub-campo-{{ campo.name }}">
+
+                    <label for="{{ campo.id_for_label }}">
+                        {% if campo.name == "anio" %}
+                            Año{% if campo.field.required %} *{% endif %}
+                        {% else %}
+                            {{ campo.label }}{% if campo.field.required %} *{% endif %}
+                        {% endif %}
+                    </label>
+
+                    {{ campo }}
+
+                    {% if campo.help_text %}
+                        <small>{{ campo.help_text }}</small>
+                    {% endif %}
+
+                    {% for error in campo.errors %}
+                        <span class="pub-error">{{ error }}</span>
+                    {% endfor %}
+
+                </div>
+            {% endfor %}
+
+            <div class="pub-acciones">
+                <button class="pub-boton pub-primario" type="submit">
+                    <i class="bi bi-check-lg"></i>
+                    Guardar publicación
+                </button>
+
+                <a class="pub-boton" href="{% url 'publicaciones:lista' %}">
+                    Cancelar
+                </a>
+            </div>
+        </form>
+
+    </section>
+</div>
 {% endblock %}

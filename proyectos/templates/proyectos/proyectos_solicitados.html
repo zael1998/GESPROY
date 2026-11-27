@@ -1,188 +1,337 @@
 
 {% extends 'base.html' %}
+{% load static %}
 
-{% block title %}
-Proyectos solicitados
+{% block title %}Proyectos solicitados{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/listado_proyectos.css' %}">
 {% endblock %}
 
 {% block content %}
 
-<div class="proceso-contenedor">
+<div class="listado-contenedor">
 
     <!-- CABECERA -->
-    <div class="proceso-cabecera">
+    <div class="listado-cabecera">
 
-        <div>
+        <div class="listado-cabecera-texto">
+            <span class="listado-sobrelinea">GESTIÓN DE PROYECTOS</span>
             <h1>Proyectos solicitados</h1>
-
-            <p>
-                Consulta y gestiona los proyectos que están
-                pendientes de resolución.
-            </p>
+            <p>Consulta y gestiona los proyectos pendientes de resolución.</p>
         </div>
 
-        <span class="proceso-total">
-            Total: {{ proyectos|length }}
-        </span>
+        <div class="listado-cabecera-derecha">
+            <span class="listado-total">
+                <i class="bi bi-folder2-open"></i>
+                Total: {{ total_resultados }}
+            </span>
+
+            <button type="button"
+                    id="toggle-filtros-solicitados"
+                    class="listado-boton-filtros"
+                    aria-expanded="false"
+                    aria-controls="panel-filtros-solicitados">
+                <i class="bi bi-funnel"></i>
+                Filtros
+                <i class="bi bi-chevron-down listado-filtros-flecha"></i>
+            </button>
+        </div>
 
     </div>
 
-    <!-- TABLA DE PROYECTOS -->
-    <div class="proceso-tabla-contenedor">
+    <!-- FILTROS -->
+    <section id="panel-filtros-solicitados"
+             class="listado-panel-filtros"
+             hidden>
 
-        <table class="proceso-tabla">
+        <form method="get" class="listado-formulario">
 
-            <thead>
-                <tr>
-                    <th>Acrónimo del proyecto</th>
-                    <th>Organismo</th>
-                    <th>Solicitud / Resolución prevista</th>
-                    <th>Opciones</th>
-                </tr>
-            </thead>
+            <input type="hidden" name="orden" value="{{ orden }}">
+            <input type="hidden" name="por_pagina" value="{{ por_pagina }}">
 
-            <tbody>
+            <div class="listado-campo listado-campo-busqueda">
+                <label for="buscar-solicitados">Buscar proyecto</label>
 
-                {% for proyecto in proyectos %}
+                <div class="listado-input-icono">
+                    <i class="bi bi-search"></i>
+                    <input type="text"
+                           id="buscar-solicitados"
+                           name="q"
+                           value="{{ busqueda }}"
+                           placeholder="Acrónimo o nombre">
+                </div>
+            </div>
 
-                <tr>
+            <div class="listado-campo listado-campo-estado">
+                <label for="organismo-solicitados">Organismo</label>
 
-                    <!-- ACRÓNIMO: ENLACE A LOS DETALLES -->
-                    <td class="proceso-acronimo">
+                <select name="organismo" id="organismo-solicitados">
+                    <option value="">Todos los organismos</option>
+                    <option value="sin_definir"
+                        {% if organismo_actual == "sin_definir" %}selected{% endif %}>
+                        SIN DEFINIR
+                    </option>
+                    {% for organismo in organismos %}
+                        <option value="{{ organismo.pk }}"
+                            {% if organismo_actual == organismo.pk|stringformat:"s" %}selected{% endif %}>
+                            {{ organismo.nombre }}
+                        </option>
+                        
+                    {% endfor %}
+                </select>
+            </div>
 
-                        {% include 'proyectos/componentes/acronimo_proyecto.html' with proyecto=proyecto %}
+            <div class="listado-acciones-filtro">
+                <button type="submit" class="listado-boton-buscar">
+                    <i class="bi bi-search"></i>
+                    Aplicar
+                </button>
 
-                    </td>
+                <a href="?por_pagina={{ por_pagina }}&amp;orden={{ orden }}"
+                   class="listado-boton-limpiar">
+                    Limpiar
+                </a>
+            </div>
 
-                    <!-- ORGANISMO -->
-                    <td>
-                        {{ proyecto.organismo.nombre|default:"Sin organismo" }}
-                    </td>
+        </form>
+    </section>
 
-                    <!-- FECHAS -->
-                    <td class="proceso-fechas">
+    <!-- TABLA -->
+    <div class="listado-tarjeta">
 
-                        <div>
-                            <span class="proceso-fecha-etiqueta">
-                                Solicitud:
-                            </span>
+        <!-- TÍTULO Y CONTROLES -->
+        <div class="listado-tabla-titulo">
 
-                            {{ proyecto.fecha_solicitud|date:"d/m/Y"|default:"—" }}
-                        </div>
+            <div>
+                <h2>Proyectos pendientes de resolución</h2>
+                <p>Listado de solicitudes registradas</p>
+            </div>
 
-                        <div>
-                            <span class="proceso-fecha-etiqueta">
-                                Resolución prevista:
-                            </span>
+            <div class="listado-controles-tabla">
 
-                            {{ proyecto.fecha_prevista_resolucion|date:"d/m/Y"|default:"—" }}
-                        </div>
+                <!-- ORDENACIÓN -->
+                <form method="get" class="listado-selector-pagina">
 
-                    </td>
+                    <input type="hidden" name="q" value="{{ busqueda }}">
+                    <input type="hidden" name="organismo" value="{{ organismo_actual }}">
+                    <input type="hidden" name="por_pagina" value="{{ por_pagina }}">
 
-                    <!-- OPCIONES -->
-                    <td class="proceso-opciones">
+                    <label for="orden-solicitados">Ordenar por:</label>
 
-                        <!-- EDITAR PROYECTO -->
-                        <a href="{% url 'editar_proyecto_solicitado' proyecto.id %}"
-                           class="boton-icono editar"
-                           title="Editar proyecto">
+                    <select name="orden"
+                            id="orden-solicitados"
+                            onchange="this.form.submit()">
 
-                            <i class="bi bi-pencil-square"></i>
+                        <option value="asc" {% if orden == "asc" %}selected{% endif %}>
+                            Acrónimo A → Z
+                        </option>
 
-                        </a>
+                        <option value="desc" {% if orden == "desc" %}selected{% endif %}>
+                            Acrónimo Z → A
+                        </option>
 
-                        <!-- CAMBIAR A NEGOCIACIÓN -->
-                        <a href="{% url 'negociar_proyecto' proyecto.id %}"
-                           class="boton-icono negociacion"
-                           title="Cambiar a negociación">
+                        <option value="fecha_solicitud_reciente" {% if orden == "fecha_solicitud_reciente" %}selected{% endif %}>
+                            Solicitud: más reciente
+                        </option>
 
-                            <i class="bi bi-chat-dots"></i>
+                        <option value="fecha_solicitud_antigua" {% if orden == "fecha_solicitud_antigua" %}selected{% endif %}>
+                            Solicitud: más antigua
+                        </option>
 
-                        </a>
+                        <option value="fecha_resolucion_reciente" {% if orden == "fecha_resolucion_reciente" %}selected{% endif %}>
+                            Resolución: más reciente
+                        </option>
 
-                        <!-- CAMBIAR A PROCESO -->
-                        <a href="{% url 'pasar_proyecto_a_proceso' proyecto.id %}"
-                           class="boton-icono proceso"
-                           title="Cambiar a proceso">
+                        <option value="fecha_resolucion_antigua" {% if orden == "fecha_resolucion_antigua" %}selected{% endif %}>
+                            Resolución: más antigua
+                        </option>
 
-                            <i class="bi bi-play-circle"></i>
+                    </select>
+                </form>
 
-                        </a>
+                <!-- RESULTADOS POR PÁGINA -->
+                <form method="get" class="listado-selector-pagina">
 
-                        <!-- CAMBIAR A DENEGADO -->
-                        <a href="{% url 'denegar_proyecto' proyecto.id %}"
-                           class="boton-icono denegado"
-                           title="Cambiar a denegado">
+                    <input type="hidden" name="q" value="{{ busqueda }}">
+                    <input type="hidden" name="organismo" value="{{ organismo_actual }}">
+                    <input type="hidden" name="orden" value="{{ orden }}">
 
-                            <i class="bi bi-x-circle"></i>
+                    <label for="por-pagina-solicitados">Mostrar:</label>
 
-                        </a>
+                    <select name="por_pagina"
+                            id="por-pagina-solicitados"
+                            onchange="this.form.submit()">
 
-                        <!-- FINANCIACIÓN POR LÍNEAS DE INVESTIGACIÓN -->
-                        {% if request.user.is_staff %}
+                        {% for cantidad in por_pagina_opciones %}
+                            <option value="{{ cantidad }}"
+                                {% if por_pagina == cantidad %}selected{% endif %}>
+                                {{ cantidad }}
+                            </option>
+                        {% endfor %}
 
-                            <a href="{% url 'financiacion_proyecto' proyecto.id %}"
-                               class="boton-icono financiacion"
-                               title="Gestionar financiación">
+                    </select>
+                </form>
 
-                                <i class="bi bi-cash-stack"></i>
+            </div>
+        </div>
 
+        <!-- CONTENIDO DE LA TABLA -->
+        <div class="listado-tabla-desplazable">
+
+            <table class="listado-tabla">
+
+                <thead>
+                    <tr>
+                        <th>Acrónimo del proyecto</th>
+                        <th>Organismo</th>
+                        <th>Solicitud / Resolución prevista</th>
+                        <th>Opciones</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    {% for proyecto in proyectos %}
+
+                    <tr>
+
+                        <td class="listado-celda-acronimo">
+                            {% include 'proyectos/componentes/acronimo_proyecto.html' with proyecto=proyecto %}
+                        </td>
+
+                        <td class="listado-celda-organismo">
+                            {{ proyecto.organismo.nombre|default:"Sin organismo" }}
+                        </td>
+
+                        <td>
+                            <div>
+                                <span class="proceso-fecha-etiqueta">Solicitud:</span>
+                                {{ proyecto.fecha_solicitud|date:"d/m/Y"|default:"—" }}
+                            </div>
+
+                            <div>
+                                <span class="proceso-fecha-etiqueta">Resolución prevista:</span>
+                                {{ proyecto.fecha_prevista_resolucion|date:"d/m/Y"|default:"—" }}
+                            </div>
+                        </td>
+
+                        <td class="proceso-opciones">
+
+                            <a href="{% url 'editar_proyecto_solicitado' proyecto.id %}"
+                               class="boton-icono editar"
+                               title="Editar proyecto">
+                                <i class="bi bi-pencil-square"></i>
                             </a>
 
-                        {% endif %}
-
-                        <!-- BORRAR PROYECTO -->
-                        {% if request.user.is_staff %}
-
-                            <a href="{% url 'borrar_proyecto_solicitado' proyecto.id %}"
-                               class="boton-icono borrar"
-                               title="Borrar proyecto">
-
-                                <i class="bi bi-trash"></i>
-
+                            <a href="{% url 'negociar_proyecto' proyecto.id %}"
+                               class="boton-icono negociacion"
+                               title="Cambiar a negociación">
+                                <i class="bi bi-chat-dots"></i>
                             </a>
 
-                        {% endif %}
+                            <a href="{% url 'pasar_proyecto_a_proceso' proyecto.id %}"
+                               class="boton-icono proceso"
+                               title="Cambiar a proceso">
+                                <i class="bi bi-play-circle"></i>
+                            </a>
 
-                        <!-- VOLVER AL ESTADO ANTERIOR -->
-                        <form method="post"
-                              action="{% url 'volver_proyecto_a_definicion' proyecto.id %}"
-                              style="display: inline; margin: 0;"
-                              onsubmit="return confirm('¿Estás seguro de que quieres devolver este proyecto al estado En definición?');">
+                            <a href="{% url 'denegar_proyecto' proyecto.id %}"
+                               class="boton-icono denegado"
+                               title="Cambiar a denegado">
+                                <i class="bi bi-x-circle"></i>
+                            </a>
 
-                            {% csrf_token %}
+                            {% if request.user.is_staff %}
+                                <a href="{% url 'financiacion_proyecto' proyecto.id %}"
+                                   class="boton-icono financiacion"
+                                   title="Gestionar financiación">
+                                    <i class="bi bi-cash-stack"></i>
+                                </a>
 
-                            <button type="submit"
-                                    class="boton-icono anterior"
-                                    title="Volver a definición">
+                                <a href="{% url 'borrar_proyecto_solicitado' proyecto.id %}"
+                                   class="boton-icono borrar"
+                                   title="Borrar proyecto">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            {% endif %}
 
-                                <i class="bi bi-arrow-counterclockwise"></i>
+                            <form method="post"
+                                  action="{% url 'volver_proyecto_a_definicion' proyecto.id %}"
+                                  style="display:inline; margin:0;"
+                                  onsubmit="return confirm('¿Estás seguro de que quieres devolver este proyecto al estado En definición?');">
 
-                            </button>
+                                {% csrf_token %}
 
-                        </form>
+                                <button type="submit"
+                                        class="boton-icono anterior"
+                                        title="Volver a definición">
+                                    <i class="bi bi-arrow-counterclockwise"></i>
+                                </button>
 
-                    </td>
+                            </form>
 
-                </tr>
+                        </td>
 
-                {% empty %}
+                    </tr>
 
-                <tr>
-                    <td colspan="4" class="proceso-vacio">
-                        No hay proyectos solicitados.
-                    </td>
-                </tr>
+                    {% empty %}
 
-                {% endfor %}
+                    <tr>
+                        <td colspan="4" class="listado-vacio">
+                            <i class="bi bi-folder2-open"></i>
+                            <strong>No hay proyectos solicitados</strong>
+                            <span>No se encontraron proyectos con estos criterios.</span>
+                        </td>
+                    </tr>
 
-            </tbody>
+                    {% endfor %}
 
-        </table>
+                </tbody>
+            </table>
+
+        </div>
+
+        <!-- PAGINACIÓN -->
+        <div class="listado-paginacion">
+
+            <span>
+                Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+                · {{ total_resultados }} resultados
+            </span>
+
+            <div>
+                {% if pagina.has_previous %}
+                    <a href="?pagina={{ pagina.previous_page_number }}&amp;q={{ busqueda|urlencode }}&amp;organismo={{ organismo_actual|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}">
+                        <i class="bi bi-chevron-left"></i> Anterior
+                    </a>
+                {% endif %}
+
+                {% if pagina.has_next %}
+                    <a href="?pagina={{ pagina.next_page_number }}&amp;q={{ busqueda|urlencode }}&amp;organismo={{ organismo_actual|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}">
+                        Siguiente <i class="bi bi-chevron-right"></i>
+                    </a>
+                {% endif %}
+            </div>
+
+        </div>
 
     </div>
 
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const boton = document.getElementById("toggle-filtros-solicitados");
+    const panel = document.getElementById("panel-filtros-solicitados");
+
+    if (boton && panel) {
+        boton.addEventListener("click", function () {
+            panel.hidden = !panel.hidden;
+            boton.setAttribute("aria-expanded", String(!panel.hidden));
+        });
+    }
+});
+</script>
 
 {% endblock %}

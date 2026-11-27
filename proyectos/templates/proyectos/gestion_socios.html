@@ -1,62 +1,273 @@
+
 {% extends 'base.html' %}
 {% load static %}
 
 {% block title %}
-Administración de socios - Gesproy
+Administración de socios
 {% endblock %}
 
+
 {% block extra_css %}
-<link rel="stylesheet"
-      href="{% static 'css/socios.css' %}">
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'css/formularios.css' %}">
+<link rel="stylesheet" href="{% static 'css/listado_proyectos.css' %}">
+
+<style>
+    #panel-filtros-socios[hidden] {
+        display: none !important;
+    }
+
+    /* FONDO BLANCO DE ORDENACIÓN Y PAGINACIÓN */
+    .proceso-contenedor .listado-controles-tabla {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+        padding: 12px 15px;
+        border-radius: 8px;
+        box-sizing: border-box;
+    }
+
+    .proceso-contenedor .listado-selector-pagina {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+    }
+
+    .proceso-contenedor .listado-selector-pagina select {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+        color: #334155;
+    }
+
+    @media (max-width: 768px) {
+        .socios-cabecera-derecha {
+            flex-wrap: wrap;
+            justify-content: flex-start;
+        }
+    }
+</style>
 {% endblock %}
+
 
 {% block content %}
 
-<div class="socios-contenedor">
+<div class="proceso-contenedor">
 
     <!-- CABECERA -->
-    <div class="socios-cabecera">
+    <div class="proceso-cabecera">
 
         <div>
-            <h1>
-                <i class="bi bi-people"></i>
-                Administración de socios
-            </h1>
-
-            <p>
-                Consulta los socios registrados
-                y sus responsables de contacto.
-            </p>
+            <h1>Administración de socios</h1>
+            <p>Consulta los socios registrados y sus responsables de contacto.</p>
         </div>
 
-        <a href="{% url 'anadir_socio' %}"
-           class="socios-boton-anadir">
+        <div class="investigadores-cabecera-derecha">
 
-            <i class="bi bi-plus-circle"></i>
-            Añadir socio
+            <span class="listado-total">
+                <i class="bi bi-people"></i>
+                Total: {{ total_socios }}
+            </span>
 
-        </a>
+            <button type="button"
+                    id="toggle-filtros-socios"
+                    class="listado-boton-filtros"
+                    aria-expanded="false"
+                    aria-controls="panel-filtros-socios">
+
+                <i class="bi bi-funnel"></i>
+                Filtros
+                <i class="bi bi-chevron-down listado-filtros-flecha"></i>
+
+            </button>
+
+            <a href="{% url 'anadir_socio' %}"
+               class="boton-principal"
+               style="text-decoration: none;">
+
+                <i class="bi bi-plus-circle"></i>
+                Añadir socio
+
+            </a>
+
+        </div>
 
     </div>
 
-    <!-- CONTADOR -->
-    <div class="socios-resumen">
-        <i class="bi bi-buildings"></i>
-        Total de socios: {{ socios|length }}
+
+    <!-- PANEL DE FILTROS -->
+    <section id="panel-filtros-socios"
+             class="listado-panel-filtros"
+             hidden>
+
+        <form method="get" class="listado-formulario">
+
+            <input type="hidden" name="por_pagina" value="{{ por_pagina }}">
+            <input type="hidden" name="orden" value="{{ orden }}">
+
+            <!-- SOCIO -->
+            <div class="listado-campo listado-campo-busqueda">
+
+                <label for="filtro-socio">
+                    Nombre de la empresa
+                </label>
+
+                <div class="listado-input-icono">
+                    <i class="bi bi-building"></i>
+
+                    <input type="text"
+                           id="filtro-socio"
+                           name="socio"
+                           value="{{ request.GET.socio }}"
+                           placeholder="Nombre de la empresa">
+                </div>
+
+            </div>
+
+
+            <!-- RESPONSABLE -->
+            <div class="listado-campo listado-campo-busqueda">
+
+                <label for="filtro-responsable">
+                    Responsable
+                </label>
+
+                <div class="listado-input-icono">
+                    <i class="bi bi-person"></i>
+
+                    <input type="text"
+                           id="filtro-responsable"
+                           name="responsable"
+                           value="{{ request.GET.responsable }}"
+                           placeholder="Nombre o apellidos">
+                </div>
+
+            </div>
+
+
+            <!-- CORREO -->
+            <div class="listado-campo listado-campo-busqueda">
+
+                <label for="filtro-correo">
+                    Correo electrónico
+                </label>
+
+                <div class="listado-input-icono">
+                    <i class="bi bi-envelope"></i>
+
+                    <input type="text"
+                           id="filtro-correo"
+                           name="correo"
+                           value="{{ request.GET.correo }}"
+                           placeholder="Correo electrónico">
+                </div>
+
+            </div>
+
+
+            <!-- ACCIONES -->
+            <div class="listado-acciones-filtro">
+
+                <button type="submit" class="listado-boton-buscar">
+                    <i class="bi bi-search"></i>
+                    Aplicar
+                </button>
+
+                <a href="{% url 'gestion_socios' %}"
+                   class="listado-boton-limpiar">
+                    Limpiar
+                </a>
+
+            </div>
+
+        </form>
+
+    </section>
+
+
+    <!-- CONTROLES DE TABLA -->
+    <div class="listado-controles-tabla">
+
+        <!-- ORDEN ALFABÉTICO -->
+        <form method="get" class="listado-selector-pagina">
+
+            <input type="hidden" name="socio"
+                   value="{{ request.GET.socio }}">
+
+            <input type="hidden" name="responsable"
+                   value="{{ request.GET.responsable }}">
+
+            <input type="hidden" name="correo"
+                   value="{{ request.GET.correo }}">
+
+            <input type="hidden" name="por_pagina"
+                   value="{{ por_pagina }}">
+
+            <label for="orden-socios">Ordenar por:</label>
+
+            <select name="orden"
+                    id="orden-socios"
+                    onchange="this.form.submit()">
+
+                <option value="asc"
+                    {% if orden == "asc" %}selected{% endif %}>
+                    Nombre A → Z
+                </option>
+
+                <option value="desc"
+                    {% if orden == "desc" %}selected{% endif %}>
+                    Nombre Z → A
+                </option>
+
+            </select>
+
+        </form>
+
+
+        <!-- RESULTADOS POR PÁGINA -->
+        <form method="get" class="listado-selector-pagina">
+
+            <input type="hidden" name="socio"
+                   value="{{ request.GET.socio }}">
+
+            <input type="hidden" name="responsable"
+                   value="{{ request.GET.responsable }}">
+
+            <input type="hidden" name="correo"
+                   value="{{ request.GET.correo }}">
+
+            <input type="hidden" name="orden"
+                   value="{{ orden }}">
+
+            <label for="por-pagina-socios">Mostrar:</label>
+
+            <select name="por_pagina"
+                    id="por-pagina-socios"
+                    onchange="this.form.submit()">
+
+                {% for cantidad in por_pagina_opciones %}
+                    <option value="{{ cantidad }}"
+                        {% if por_pagina == cantidad %}selected{% endif %}>
+                        {{ cantidad }}
+                    </option>
+                {% endfor %}
+
+            </select>
+
+        </form>
+
     </div>
 
-    <!-- TABLA -->
-    <div class="socios-tabla-contenedor">
 
-        <table class="socios-tabla">
+    <!-- TABLA DE SOCIOS -->
+    <div class="proceso-tabla-contenedor">
+
+        <table class="proceso-tabla">
 
             <thead>
                 <tr>
                     <th>Socio</th>
                     <th>Responsable</th>
-                    <th>Correo electrónico</th>
+                    <th>Correo</th>
                     <th>Teléfono</th>
-                    <th class="socios-acciones">Acciones</th>
+                    <th>Opciones</th>
                 </tr>
             </thead>
 
@@ -64,95 +275,77 @@ Administración de socios - Gesproy
 
                 {% for socio in socios %}
 
-                    {% with contacto=socio.contactos.0 %}
+                <tr>
 
-                    <tr>
+                    <!-- SOCIO -->
+                    <td>
+                        <strong>{{ socio.nombre_empresa }}</strong>
+                    </td>
 
-                        <td>
-                            <strong>
-                                {{ socio.nombre_empresa }}
-                            </strong>
-                        </td>
-
-                        <td>
-
+                    <!-- RESPONSABLE -->
+                    <td>
+                        {% with contacto=socio.contactos.0 %}
                             {% if contacto %}
-
-                                {{ contacto.apellido }},
-                                {{ contacto.nombre }}
-
+                                {{ contacto.nombre }} {{ contacto.apellido }}
                             {% else %}
-                                —
+                                Sin responsable
                             {% endif %}
+                        {% endwith %}
+                    </td>
 
-                        </td>
-
-                        <td>
-
-                            {% if contacto and contacto.email %}
-
-                                <a href="mailto:{{ contacto.email }}"
-                                   class="socios-correo">
-
-                                    {{ contacto.email }}
-
-                                </a>
-
-                            {% else %}
-                                —
-                            {% endif %}
-
-                        </td>
-
-                        <td>
-
+                    <!-- CORREO -->
+                    <td>
+                        {% with contacto=socio.contactos.0 %}
                             {% if contacto %}
-
-                                {{ contacto.telefono|default:"—" }}
-
+                                {{ contacto.email|default:"Sin correo" }}
                             {% else %}
-                                —
+                                Sin correo
                             {% endif %}
+                        {% endwith %}
+                    </td>
 
-                        </td>
+                    <!-- TELÉFONO -->
+                    <td>
+                        {% with contacto=socio.contactos.0 %}
+                            {% if contacto %}
+                                {{ contacto.telefono|default:"Sin teléfono" }}
+                            {% else %}
+                                Sin teléfono
+                            {% endif %}
+                        {% endwith %}
+                    </td>
 
-                        <!-- ELIMINAR SOCIO -->
-                        <td class="socios-acciones">
+                    <!-- ACCIONES -->
+                    <td class="proceso-opciones">
 
-                            <form method="post"
-                                  action="{% url 'eliminar_socio' socio.id %}"
-                                  onsubmit="return confirm('¿Seguro que deseas eliminar este socio?');">
+                        <form method="post"
+                              action="{% url 'eliminar_socio' socio.id %}"
+                              style="display: inline;"
+                              onsubmit="return confirm('¿Seguro que quieres eliminar este socio?');">
 
-                                {% csrf_token %}
+                            {% csrf_token %}
 
-                                <button type="submit"
-                                        class="socios-boton-eliminar"
-                                        title="Eliminar socio"
-                                        aria-label="Eliminar {{ socio.nombre_empresa }}">
+                            <button type="submit"
+                                    class="boton-icono borrar"
+                                    title="Eliminar socio">
 
-                                    <i class="bi bi-x-lg"></i>
+                                <i class="bi bi-trash"></i>
 
-                                </button>
+                            </button>
 
-                            </form>
+                        </form>
 
-                        </td>
+                    </td>
 
-                    </tr>
-
-                    {% endwith %}
+                </tr>
 
                 {% empty %}
 
-                    <tr>
-                        <td colspan="5" class="socios-vacio">
-
-                            <i class="bi bi-inbox"></i>
-
-                            No hay socios registrados.
-
-                        </td>
-                    </tr>
+                <tr>
+                    <td colspan="5" class="proceso-vacio">
+                        No hay socios registrados.
+                    </td>
+                </tr>
 
                 {% endfor %}
 
@@ -162,19 +355,78 @@ Administración de socios - Gesproy
 
     </div>
 
-    <!-- REGRESAR -->
-    <div class="socios-pie">
 
-        <a href="{% url 'panel_administracion' %}"
-           class="socios-boton-volver">
+    <!-- PAGINACIÓN -->
+    <div class="listado-paginacion">
+
+        <span>
+            Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+            · {{ total_resultados }} resultados
+        </span>
+
+        <div>
+
+            {% if pagina.has_previous %}
+                <a href="?pagina={{ pagina.previous_page_number }}&amp;socio={{ request.GET.socio|urlencode }}&amp;responsable={{ request.GET.responsable|urlencode }}&amp;correo={{ request.GET.correo|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}">
+                    <i class="bi bi-chevron-left"></i> Anterior
+                </a>
+            {% endif %}
+
+            {% if pagina.has_next %}
+                <a href="?pagina={{ pagina.next_page_number }}&amp;socio={{ request.GET.socio|urlencode }}&amp;responsable={{ request.GET.responsable|urlencode }}&amp;correo={{ request.GET.correo|urlencode }}&amp;orden={{ orden }}&amp;por_pagina={{ por_pagina }}">
+                    Siguiente <i class="bi bi-chevron-right"></i>
+                </a>
+            {% endif %}
+
+        </div>
+
+    </div>
+
+
+    <!-- VOLVER -->
+    <div style="margin-top: 20px;">
+
+        <a href="javascript:history.back()"
+           class="boton-secundario"
+           style="text-decoration: none;">
 
             <i class="bi bi-arrow-left"></i>
-            Volver a administración
+            Volver
 
         </a>
 
     </div>
 
 </div>
+
+
+<!-- DESPLEGABLE DE FILTROS -->
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const boton = document.getElementById("toggle-filtros-socios");
+    const panel = document.getElementById("panel-filtros-socios");
+
+    if (boton && panel) {
+
+        // Siempre comienza cerrado.
+        panel.hidden = true;
+        boton.setAttribute("aria-expanded", "false");
+
+        boton.addEventListener("click", function () {
+
+            panel.hidden = !panel.hidden;
+
+            boton.setAttribute(
+                "aria-expanded",
+                String(!panel.hidden)
+            );
+
+        });
+
+    }
+
+});
+</script>
 
 {% endblock %}

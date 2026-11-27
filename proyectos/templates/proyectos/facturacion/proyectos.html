@@ -1,83 +1,272 @@
+
 {% extends "base.html" %}
 {% load static %}
 
 {% block title %}Facturación · Gesproy{% endblock %}
+
 {% block extra_css %}
 {{ block.super }}
 <link rel="stylesheet" href="{% static 'css/facturacion.css' %}">
+<link rel="stylesheet" href="{% static 'css/listado_proyectos.css' %}">
 {% endblock %}
 
 {% block content %}
-<main class="fac-contenedor">
-    <header class="fac-cabecera">
+
+<main class="proceso-contenedor">
+
+    <!-- CABECERA -->
+    <header class="proceso-cabecera">
         <div>
             <p class="fac-ruta">Administración / Facturación</p>
             <h1><i class="bi bi-receipt"></i> Facturación</h1>
-            <p class="fac-muted">Selecciona un proyecto para consultar sus ingresos y gastos reales.</p>
+            <p class="fac-muted">
+                Selecciona un proyecto para consultar sus ingresos y gastos reales.
+            </p>
         </div>
-        <a class="fac-boton fac-secundario" href="{% url 'panel_administracion' %}">
-            <i class="bi bi-arrow-left"></i> Administración
-        </a>
+
+        <div class="investigadores-cabecera-derecha">
+            <span class="listado-total">
+                {{ total_resultados }} resultados
+            </span>
+
+            <button type="button"
+                    class="listado-boton-filtros"
+                    id="toggle-filtros-facturacion">
+                <i class="bi bi-funnel"></i>
+                Filtros
+            </button>
+
+            <a class="fac-boton fac-secundario"
+               href="{% url 'panel_administracion' %}">
+                <i class="bi bi-arrow-left"></i>
+                Administración
+            </a>
+        </div>
     </header>
 
-    <section class="fac-panel">
-        <form method="get" class="fac-buscar">
-            <label for="buscar_proyecto">Buscar por acrónimo o nombre</label>
-            <div class="fac-buscar-fila">
-                <input class="fac-input" id="buscar_proyecto" name="q"
-                       value="{{ busqueda }}" placeholder="Buscar proyecto...">
-                <button class="fac-boton fac-primario" type="submit">Buscar</button>
-                {% if busqueda %}
-                    <a class="fac-boton fac-secundario" href="{% url 'facturacion_proyectos' %}">Limpiar</a>
+    <!-- PANEL DE FILTROS -->
+    <section class="listado-panel-filtros"
+             id="panel-filtros-facturacion"
+             hidden>
+
+        <form method="get" class="listado-formulario">
+
+            <div class="listado-campo listado-campo-busqueda">
+                <label for="buscar_proyecto">Proyecto</label>
+
+                <div class="listado-input-icono">
+                    <i class="bi bi-search"></i>
+                    <input
+                        type="text"
+                        id="buscar_proyecto"
+                        name="q"
+                        value="{{ busqueda }}"
+                        placeholder="Buscar por acrónimo o nombre">
+                </div>
+            </div>
+
+            <div class="listado-campo">
+                <label for="filtro-estado">Estado</label>
+                <select id="filtro-estado" name="estado">
+                    <option value="">Todos los estados</option>
+                    {% for valor, etiqueta in opciones_estado %}
+                        <option value="{{ valor }}"
+                            {% if estado == valor %}selected{% endif %}>
+                            {{ etiqueta }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="listado-acciones-filtro">
+                <button type="submit" class="listado-boton-buscar">
+                    <i class="bi bi-search"></i>
+                    Buscar
+                </button>
+
+                <a href="{% url 'facturacion_proyectos' %}"
+                   class="listado-boton-limpiar">
+                    <i class="bi bi-x-circle"></i>
+                    Limpiar
+                </a>
+            </div>
+
+        </form>
+    </section>
+
+    <!-- CONTROLES DE TABLA -->
+    <div class="listado-controles-tabla">
+
+        <div class="listado-selector-pagina">
+            <form method="get" id="form-orden-facturacion">
+                <input type="hidden" name="q" value="{{ busqueda }}">
+                <input type="hidden" name="estado" value="{{ estado }}">
+                <input type="hidden" name="por_pagina" value="{{ por_pagina }}">
+
+                <label for="orden-facturacion">Ordenar por:</label>
+                <select id="orden-facturacion"
+                        name="orden"
+                        onchange="this.form.submit()">
+                    <option value="" {% if not orden %}selected{% endif %}>
+                        Predeterminado
+                    </option>
+                    <option value="ingresos_asc"
+                        {% if orden == "ingresos_asc" %}selected{% endif %}>
+                        Ingresos: menor a mayor
+                    </option>
+                    <option value="ingresos_desc"
+                        {% if orden == "ingresos_desc" %}selected{% endif %}>
+                        Ingresos: mayor a menor
+                    </option>
+                    <option value="gastos_asc"
+                        {% if orden == "gastos_asc" %}selected{% endif %}>
+                        Gastos: menor a mayor
+                    </option>
+                    <option value="gastos_desc"
+                        {% if orden == "gastos_desc" %}selected{% endif %}>
+                        Gastos: mayor a menor
+                    </option>
+                    <option value="balance_asc"
+                        {% if orden == "balance_asc" %}selected{% endif %}>
+                        Balance: menor a mayor
+                    </option>
+                    <option value="balance_desc"
+                        {% if orden == "balance_desc" %}selected{% endif %}>
+                        Balance: mayor a menor
+                    </option>
+                </select>
+            </form>
+        </div>
+
+        <div class="listado-selector-pagina">
+            <form method="get">
+                <input type="hidden" name="q" value="{{ busqueda }}">
+                <input type="hidden" name="estado" value="{{ estado }}">
+                <input type="hidden" name="orden" value="{{ orden }}">
+
+                <label for="por-pagina-facturacion">Mostrar:</label>
+                <select id="por-pagina-facturacion"
+                        name="por_pagina"
+                        onchange="this.form.submit()">
+                    {% for cantidad in por_pagina_opciones %}
+                        <option value="{{ cantidad }}"
+                            {% if por_pagina == cantidad %}selected{% endif %}>
+                            {{ cantidad }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </form>
+        </div>
+
+    </div>
+
+    <!-- TABLA -->
+    <div class="proceso-tabla-contenedor">
+
+        <table class="proceso-tabla">
+            <thead>
+                <tr>
+                    <th>Proyecto</th>
+                    <th>Estado</th>
+                    <th class="fac-num">Ingresos</th>
+                    <th class="fac-num">Gastos</th>
+                    <th class="fac-num">Balance</th>
+                    <th>Acceso</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for proyecto in pagina %}
+                    <tr>
+                        <td>
+                            <strong>{{ proyecto.acronimo }}</strong>
+                            <small class="fac-muted">
+                                {{ proyecto.nombre }}
+                            </small>
+                        </td>
+
+                        <td>
+                            <span class="fac-etiqueta">
+                                {{ proyecto.get_estado_display }}
+                            </span>
+                        </td>
+
+                        <td class="fac-num">
+                            {{ proyecto.fact_ingresos|floatformat:2 }} €
+                        </td>
+
+                        <td class="fac-num">
+                            {{ proyecto.fact_gastos|floatformat:2 }} €
+                        </td>
+
+                        <td class="fac-num">
+                            <strong>
+                                {{ proyecto.fact_saldo|floatformat:2 }} €
+                            </strong>
+                        </td>
+
+                        <td>
+                            <a class="fac-boton fac-secundario"
+                               href="{% url 'facturacion_detalle' proyecto.pk %}">
+                                Ver movimientos
+                            </a>
+                        </td>
+                    </tr>
+
+                {% empty %}
+                    <tr>
+                        <td colspan="6" class="proceso-vacio">
+                            No hay proyectos en proceso o finalizados
+                            con esos criterios.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+    </div>
+
+    <!-- PAGINACIÓN -->
+    {% if pagina.has_other_pages %}
+        <div class="listado-paginacion">
+
+            <span>
+                Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+                · {{ total_resultados }} resultados
+            </span>
+
+            <div>
+                {% if pagina.has_previous %}
+                    <a href="?q={{ busqueda|urlencode }}&estado={{ estado|urlencode }}&orden={{ orden|urlencode }}&por_pagina={{ por_pagina }}&page={{ pagina.previous_page_number }}">
+                        <i class="bi bi-chevron-left"></i>
+                        Anterior
+                    </a>
+                {% endif %}
+
+                {% if pagina.has_next %}
+                    <a href="?q={{ busqueda|urlencode }}&estado={{ estado|urlencode }}&orden={{ orden|urlencode }}&por_pagina={{ por_pagina }}&page={{ pagina.next_page_number }}">
+                        Siguiente
+                        <i class="bi bi-chevron-right"></i>
+                    </a>
                 {% endif %}
             </div>
-        </form>
 
-        <div class="fac-scroll">
-            <table class="fac-tabla">
-                <thead>
-                    <tr>
-                        <th>Proyecto</th>
-                        <th>Estado</th>
-                        <th class="fac-num">Ingresos</th>
-                        <th class="fac-num">Gastos</th>
-                        <th class="fac-num">Balance</th>
-                        <th>Acceso</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for proyecto in pagina %}
-                        <tr>
-                            <td><strong>{{ proyecto.acronimo }}</strong>
-                                <small class="fac-muted">{{ proyecto.nombre }}</small>
-                            </td>
-                            <td><span class="fac-etiqueta">{{ proyecto.get_estado_display }}</span></td>
-                            <td class="fac-num">{{ proyecto.fact_ingresos|floatformat:2 }} €</td>
-                            <td class="fac-num">{{ proyecto.fact_gastos|floatformat:2 }} €</td>
-                            <td class="fac-num"><strong>{{ proyecto.fact_saldo|floatformat:2 }} €</strong></td>
-                            <td>
-                                <a class="fac-boton fac-secundario" href="{% url 'facturacion_detalle' proyecto.pk %}">
-                                    Ver movimientos
-                                </a>
-                            </td>
-                        </tr>
-                    {% empty %}
-                        <tr><td colspan="6" class="fac-vacio">No hay proyectos en proceso o finalizados con esos criterios.</td></tr>
-                    {% endfor %}
-                </tbody>
-            </table>
         </div>
-        {% if pagina.has_other_pages %}
-            <nav class="fac-paginacion" aria-label="Paginación de proyectos">
-                {% if pagina.has_previous %}
-                    <a href="?q={{ busqueda|urlencode }}&page={{ pagina.previous_page_number }}">Anterior</a>
-                {% endif %}
-                <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
-                {% if pagina.has_next %}
-                    <a href="?q={{ busqueda|urlencode }}&page={{ pagina.next_page_number }}">Siguiente</a>
-                {% endif %}
-            </nav>
-        {% endif %}
-    </section>
+    {% endif %}
+
 </main>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const botonFiltros = document.getElementById("toggle-filtros-facturacion");
+    const panelFiltros = document.getElementById("panel-filtros-facturacion");
+
+    if (botonFiltros && panelFiltros) {
+        botonFiltros.addEventListener("click", function () {
+            panelFiltros.hidden = !panelFiltros.hidden;
+        });
+    }
+});
+</script>
+
 {% endblock %}

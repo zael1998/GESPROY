@@ -1,9 +1,133 @@
 
 from django import forms
-from .models import Proyecto, Socio, ContactoSocio, TipoProyecto, Organismo, TipoParticipacion, Area, LineaInvestigacion, Festivo
+from .models import Proyecto, Socio, ContactoSocio, TipoProyecto, Organismo, TipoParticipacion, Area, LineaInvestigacion, Festivo, Dedicacion, NivelConfidencialidad, puede_ver_nivel
 from usuarios.models import Investigador
 from django.db import transaction
 from decimal import Decimal
+
+
+class ConfidencialidadProyectoMixin:
+    """Filtra las opciones de confidencialidad según el usuario y su rol activo."""
+
+    def __init__(self, *args, request=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._request = request
+        campo = self.fields.get("confidencialidad")
+        if campo is None:
+            return
+
+        campo.required = False
+
+        if request is None or not getattr(request, "user", None):
+            return
+
+        usuario = request.user
+        rol_activo = getattr(request, "rol_activo", None)
+        proyecto = getattr(self, "instance", None)
+        inv = Investigador.objects.filter(usuario=usuario).first()
+
+        if proyecto and proyecto.pk:
+            es_ip = bool(
+                inv
+                and (
+                    proyecto.investigador_principal_id == inv.pk
+                    or Dedicacion.objects.filter(
+                        proyecto=proyecto,
+                        investigador=inv,
+                        es_ip_interino=True,
+                    ).exists()
+                )
+            )
+            participante = es_ip or bool(
+                inv
+                and Dedicacion.objects.filter(
+                    proyecto=proyecto, investigador=inv
+                ).exists()
+            )
+        else:
+            es_ip = inv is not None
+            participante = es_ip
+
+        opciones = [
+            (valor, etiqueta)
+            for valor, etiqueta in NivelConfidencialidad.choices
+            if puede_ver_nivel(
+                usuario,
+                valor,
+                es_participante_proyecto=participante,
+                rol_activo=rol_activo,
+                es_ip_proyecto=es_ip,
+            )
+        ]
+
+        # Si el proyecto ya tiene un nivel superior al del editor actual,
+        # se conserva su valor y se bloquea el campo para no degradarlo.
+        if proyecto and proyecto.pk and proyecto.confidencialidad:
+            valores_permitidos = {v for v, _ in opciones}
+            if proyecto.confidencialidad not in valores_permitidos:
+                opciones.append(
+                    (proyecto.confidencialidad, proyecto.get_confidencialidad_display())
+                )
+                campo.disabled = True
+
+        campo.choices = opciones
+
+    def clean_confidencialidad(self):
+        nivel = self.cleaned_data.get("confidencialidad")
+        proyecto = getattr(self, "instance", None)
+
+        # Si la plantilla aún no renderiza el campo, conserva el nivel existente (o CESGA).
+        if not nivel:
+            if proyecto and proyecto.pk and proyecto.confidencialidad:
+                return proyecto.confidencialidad
+            return NivelConfidencialidad.CESGA
+
+        # Si el proyecto ya existía y no se está cambiando su nivel (p. ej. campo deshabilitado), permitirlo.
+        if proyecto and proyecto.pk and nivel == proyecto.confidencialidad:
+            return nivel
+
+        if self._request is None or not getattr(self._request, "user", None):
+            return nivel
+
+        usuario = self._request.user
+        rol_activo = getattr(self._request, "rol_activo", None)
+        inv = Investigador.objects.filter(usuario=usuario).first()
+
+        if not proyecto or not proyecto.pk:
+            ip_elegido = self.cleaned_data.get("investigador_principal")
+            es_ip = bool(inv and ip_elegido and ip_elegido.pk == inv.pk)
+            participante = es_ip
+        else:
+            es_ip = bool(
+                inv
+                and (
+                    proyecto.investigador_principal_id == inv.pk
+                    or Dedicacion.objects.filter(
+                        proyecto=proyecto,
+                        investigador=inv,
+                        es_ip_interino=True,
+                    ).exists()
+                )
+            )
+            participante = es_ip or bool(
+                inv
+                and Dedicacion.objects.filter(
+                    proyecto=proyecto, investigador=inv
+                ).exists()
+            )
+
+        if not puede_ver_nivel(
+            usuario,
+            nivel,
+            es_participante_proyecto=participante,
+            rol_activo=rol_activo,
+            es_ip_proyecto=es_ip,
+        ):
+            raise forms.ValidationError(
+                "No tienes permiso para asignar este nivel de confidencialidad "
+                "(para marcarlo como 'Confidencial' debes figurar como investigador principal o tener rol Administrativo/Gerente/Admin)."
+            )
+        return nivel
 
 
 
@@ -11,7 +135,7 @@ from decimal import Decimal
 # CREAR PROYECTO
 # ==========================================
 
-class ProyectoForm(forms.ModelForm):
+class ProyectoForm(ConfidencialidadProyectoMixin,forms.ModelForm):
 
     class Meta:
         model = Proyecto
@@ -21,9 +145,14 @@ class ProyectoForm(forms.ModelForm):
             "nombre",
             "areas",
             "investigador_principal",
+            "confidencialidad",
             "fecha_final_prevista",
             "comentario",
         ]
+
+        labels = {
+            "confidencialidad": "Nivel de confidencialidad"
+        }
 
         widgets = {
             "fecha_final_prevista": forms.DateInput(
@@ -37,7 +166,7 @@ class ProyectoForm(forms.ModelForm):
 # EDITAR PROYECTO EN DEFINICIÓN
 # ==========================================
 
-class EditarProyectoDefinicionForm(forms.ModelForm):
+class EditarProyectoDefinicionForm(ConfidencialidadProyectoMixin,forms.ModelForm):
 
     class Meta:
         model = Proyecto
@@ -47,6 +176,7 @@ class EditarProyectoDefinicionForm(forms.ModelForm):
             "nombre",
             "enlace_proyecto",
             "fecha_final_prevista",
+            "confidencialidad",
             "areas",
             "comentario",
         ]
@@ -56,6 +186,7 @@ class EditarProyectoDefinicionForm(forms.ModelForm):
             "nombre": "Nombre del proyecto",
             "enlace_proyecto": "Enlace al proyecto",
             "fecha_final_prevista": "Fecha prevista",
+            "confidencialidad" : "Nivel de confidencialidad",
             "areas": "Áreas de investigación",
             "comentario": "Comentario",
         }
@@ -75,7 +206,7 @@ class EditarProyectoDefinicionForm(forms.ModelForm):
 # CAMBIAR DE DEFINICIÓN A SOLICITADO
 # ==========================================
 
-class SolicitarProyectoForm(forms.ModelForm):
+class SolicitarProyectoForm(ConfidencialidadProyectoMixin,forms.ModelForm):
 
     class Meta:
         model = Proyecto
@@ -85,6 +216,7 @@ class SolicitarProyectoForm(forms.ModelForm):
             "nombre",
             "organismo",
             "tipo_proyecto",
+            "confidencialidad",
             "porcentaje_subvencion",
             "importe_solicitado",
             "importe_solicitado_cesga",
@@ -101,6 +233,7 @@ class SolicitarProyectoForm(forms.ModelForm):
             "nombre": "Nombre",
             "organismo": "Organismo",
             "tipo_proyecto": "Tipo Proyecto",
+            "confidencialidad": "Nivel de confidencialidad",
             "porcentaje_subvencion": "Porcentaje",
             "importe_solicitado": "Cantidad Total",
             "importe_solicitado_cesga": "Cantidad CESGA",
@@ -417,7 +550,7 @@ class VolverEstadoAnteriorProcesoForm(forms.Form):
 # COPIAR PROYECTO DENEGADO A DEFINICIÓN
 # ==========================================
 
-class CopiarProyectoDenegadoForm(forms.ModelForm):
+class CopiarProyectoDenegadoForm(ConfidencialidadProyectoMixin,forms.ModelForm):
 
     class Meta:
         model = Proyecto
@@ -427,6 +560,7 @@ class CopiarProyectoDenegadoForm(forms.ModelForm):
             "nombre",
             "organismo",
             "tipo_proyecto",
+            "confidencialidad",
             "porcentaje_subvencion",
             "importe_solicitado",
             "importe_solicitado_cesga",
@@ -440,6 +574,7 @@ class CopiarProyectoDenegadoForm(forms.ModelForm):
             "nombre": "Nombre",
             "organismo": "Organismo",
             "tipo_proyecto": "Tipo Proyecto",
+            "confidencialidad" : "Nivel de confidencialidad",
             "porcentaje_subvencion": "Porcentaje",
             "importe_solicitado": "Cantidad Total",
             "importe_solicitado_cesga": "Cantidad CESGA",

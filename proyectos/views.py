@@ -1070,7 +1070,7 @@ class DedicacionProyectoForm(forms.ModelForm):
             "validador": forms.Select(attrs={"class": "ficha-input"}),
         }
 
-    def __init__(self, *args, proyecto, **kwargs):
+    def __init__(self, *args, proyecto,puede_asignar_ip=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.proyecto = proyecto
         self.instance.proyecto = proyecto
@@ -1196,7 +1196,7 @@ def comprobar_permiso_investigadores(request, proyecto):
     codigo = rol_activo_codigo(request)
     if codigo in ("VISOR", "ADMINISTRATIVO"):
         raise PermissionDenied("Tu rol activo no puede gestionar el equipo de proyecto")
-    es_admistrador = codigo in ("ADMIN", "GERENTE")
+    es_administrador = codigo in ("ADMIN", "GERENTE")
 
     es_investigador_principal = es_ip_proyecto(request.user, proyecto)
 
@@ -1364,7 +1364,7 @@ def eliminar_investigador_proyecto(request, id, dedicacion_id):
 def crear_proyecto(request):
 
     if request.method == "POST":
-        formulario = ProyectoForm(request.POST)
+        formulario = ProyectoForm(request.POST, request=request)
 
         if formulario.is_valid():
             formulario.save()
@@ -1372,7 +1372,7 @@ def crear_proyecto(request):
             return redirect("proyectos_en_definicion")
 
     else:
-        formulario = ProyectoForm()
+        formulario = ProyectoForm(request=request)
 
     return render(
         request,
@@ -1395,7 +1395,8 @@ def editar_proyecto_definicion(request, id):
 
     formulario = EditarProyectoDefinicionForm(
         request.POST or None,
-        instance=proyecto
+        instance=proyecto,
+        request=request
     )
 
     if request.method == "POST" and formulario.is_valid():
@@ -1427,7 +1428,8 @@ def solicitar_proyecto(request, id):
 
     formulario = SolicitarProyectoForm(
         request.POST or None,
-        instance=proyecto
+        instance=proyecto,
+        request=request
     )
 
     if request.method == "POST" and formulario.is_valid():
@@ -1534,7 +1536,8 @@ def editar_proyecto_solicitado(request, id):
 
     formulario = EditarProyectoSolicitadoForm(
         request.POST or None,
-        instance=proyecto
+        instance=proyecto,
+        request=request
     )
 
     if request.method == "POST" and formulario.is_valid():
@@ -1566,7 +1569,8 @@ def negociar_proyecto(request, id):
 
     formulario = NegociarProyectoForm(
         request.POST or None,
-        instance=proyecto
+        instance=proyecto,
+        request=request
     )
 
     if request.method == "POST" and formulario.is_valid():
@@ -1602,7 +1606,8 @@ def pasar_proyecto_a_proceso(request, id):
 
     formulario = PasarProyectoAProcesoForm(
         request.POST or None,
-        instance=proyecto
+        instance=proyecto,
+        request=request
     )
 
     if request.method == "POST" and formulario.is_valid():
@@ -1638,7 +1643,8 @@ def denegar_proyecto(request, id):
 
     formulario = PasarProyectoADenegadoForm(
         request.POST or None,
-        instance=proyecto
+        instance=proyecto,
+        request=request
     )
 
     if request.method == "POST" and formulario.is_valid():
@@ -1731,7 +1737,8 @@ def editar_proyecto_negociacion(request, id):
 
     formulario = EditarProyectoNegociacionForm(
         request.POST or None,
-        instance=proyecto
+        instance=proyecto,
+        request=request
     )
 
     if request.method == "POST" and formulario.is_valid():
@@ -1768,7 +1775,8 @@ def pasar_negociacion_a_proceso(request, id):
 
     formulario = PasarProyectoAProcesoForm(
         request.POST or None,
-        instance=proyecto
+        instance=proyecto,
+        request=request
     )
 
     if request.method == "POST" and formulario.is_valid():
@@ -1808,7 +1816,8 @@ def denegar_proyecto_negociacion(request, id):
 
     formulario = PasarProyectoADenegadoForm(
         request.POST or None,
-        instance=proyecto
+        instance=proyecto,
+        request=request
     )
 
     if request.method == "POST" and formulario.is_valid():
@@ -1910,7 +1919,8 @@ def editar_proyecto_proceso(request, id):
 
     formulario = EditarProyectoProcesoForm(
         request.POST or None,
-        instance=proyecto
+        instance=proyecto,
+        request=request
     )
 
     if request.method == "POST" and formulario.is_valid():
@@ -2147,7 +2157,8 @@ def copiar_proyecto_denegado(request, id):
     if request.method == "POST":
 
         formulario = CopiarProyectoDenegadoForm(
-            request.POST
+            request.POST,
+            request=request
         )
 
         if formulario.is_valid():

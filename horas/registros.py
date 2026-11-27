@@ -36,6 +36,10 @@ from django.utils import timezone
 
 from .calendario import JORNADA_ORIENTATIVA_HORAS
 
+from proyectos.models import NivelConfidencialidad, puede_ver_nivel
+
+from usuarios.permisos import denegar_rol_activo, rol_activo_codigo
+
 from .models import (
 
     CierreMensualHoras,
@@ -386,37 +390,38 @@ class EditarRegistroForm(forms.Form):
 # ==========================================
 # OBTENER REGISTRO PROPIO
 # ==========================================
-def _registro_propio(usuario, registro_id, bloqueo=False):
-
+def _obtener_registro_gestionable(request, registro_id, bloqueo=False):
     """
-
-    Un investigador solo puede gestionar sus propios registros.
-
+    ADMIN y GERENTE pueden corregir registros pendientes de cualquier investigador.
+    El resto de roles (incluidos IP e IP interino) solo sus propios registros.
     """
+    codigo = rol_activo_codigo(request)
+    if codigo in ("VISOR", "ADMINISTRATIVO"):
+        raise PermissionDenied("Tu rol activo no permite modificar registros de horas.")
 
     consulta = RegistroHoras.objects.select_related(
-
         "investigador__usuario",
-
         "tarea__proyecto",
-
-    ).filter(
-
-        investigador__usuario=usuario
-
     )
+
+    if codigo not in ("ADMIN", "GERENTE"):
+        consulta = consulta.filter(investigador__usuario=request.user)
 
     if bloqueo:
-
         consulta = consulta.select_for_update()
 
-    return get_object_or_404(
+    registro = get_object_or_404(consulta, pk=registro_id)
+    proyecto = registro.tarea.proyecto
 
-        consulta,
+    if not puede_ver_nivel(
+        request.user,
+        proyecto.confidencialidad,
+        es_participante_proyecto=(registro.investigador.usuario_id == request.user.pk),
+        rol_activo=getattr(request, "rol_activo", None),
+    ):
+        raise PermissionDenied("No tienes nivel de acceso sobre este proyecto.")
 
-        pk=registro_id
-
-    )
+    return registro
 
 # ==========================================
 # COMPROBAR PERMISOS
@@ -477,26 +482,27 @@ def _comprobar_editable(registro, *, eliminar=False):
 
         )
 
-def _volver_al_mes(registro):
-
+def _volver_al_mes(request, registro):
+    if registro.investigador.usuario_id != request.user.pk:
+        return (
+            f"{reverse('horas:informe_horas')}"
+            f"?investigador={registro.investigador_id}&proyecto={registro.tarea.proyecto_id}"
+        )
     return (
-
         f"{reverse('horas:mis_horas')}"
-
         f"?mes={registro.fecha:%Y-%m}"
-
     )
 
 # ==========================================
 # EDITAR REGISTRO
 # ==========================================
 @login_required
-
+@denegar_rol_activo("VISOR", "ADMINISTRATIVO")
 def editar_registro(request, registro_id):
 
-    registro = _registro_propio(
+    registro = _obtener_registro_gestionable(
 
-        request.user,
+        request,
 
         registro_id
 
@@ -522,9 +528,9 @@ def editar_registro(request, registro_id):
 
 # Volver a leer y bloquear el registro
 # antes de modificarlo.
-                    registro = _registro_propio(
+                    registro = _obtener_registro_gestionable(
 
-                        request.user,
+                        request,
 
                         registro_id,
 
@@ -610,7 +616,7 @@ def editar_registro(request, registro_id):
 
                         )
 
-                    destino = _volver_al_mes(registro)
+                    destino = _volver_al_mes(request, registro)
 
             except ValidationError as error:
 
@@ -708,12 +714,12 @@ def editar_registro(request, registro_id):
 # ELIMINAR REGISTRO
 # ==========================================
 @login_required
-
+@denegar_rol_activo("VISOR", "ADMINISTRATIVO")
 def eliminar_registro(request, registro_id):
 
-    registro = _registro_propio(
+    registro = _obtener_registro_gestionable(
 
-        request.user,
+        request,
 
         registro_id
 
@@ -733,9 +739,9 @@ def eliminar_registro(request, registro_id):
 
             with transaction.atomic():
 
-                registro = _registro_propio(
+                registro = _obtener_registro_gestionable(
 
-                    request.user,
+                    request,
 
                     registro_id,
 
@@ -751,7 +757,7 @@ def eliminar_registro(request, registro_id):
 
                 )
 
-                volver = _volver_al_mes(registro)
+                volver = _volver_al_mes(request, registro)
 
 # Tanto un día como un periodo son
 # un único objeto RegistroHoras.
@@ -769,7 +775,7 @@ def eliminar_registro(request, registro_id):
 
             return redirect(
 
-                _volver_al_mes(registro)
+                _volver_al_mes(request, registro)
 
             )
 

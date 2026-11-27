@@ -2,6 +2,7 @@ from collections import defaultdict
 from datetime import timedelta
 
 from decimal import Decimal
+from urllib import request
 
 from django.contrib import messages
 
@@ -35,9 +36,10 @@ from django.shortcuts import (
 
 from django.views.decorators.http import require_POST
 
-from proyectos.models import Dedicacion, Proyecto
+from proyectos.models import Dedicacion, Proyecto, puede_ver_nivel
 
 from usuarios.models import Investigador
+from usuarios.permisos import rol_activo_codigo
 
 
 from .forms import TareaForm, ComentarioTareaForm
@@ -50,7 +52,7 @@ from .models import ComentarioTarea, RegistroHoras, Tarea
 
 # ==========================================
 
-def obtener_proyecto_tareas(proyecto_id):
+def obtener_proyecto_tareas(request, proyecto_id):
 
     """
 
@@ -78,9 +80,34 @@ def obtener_proyecto_tareas(proyecto_id):
 
         )
 
+    inv = Investigador.objects.filter(usuario=request.user).first()
+    es_ip = bool(
+        inv and(
+            proyecto.investigador_principal_id == inv.pk
+            or Dedicacion.objects.filter(
+                proyecto=proyecto,
+                investigador=inv,
+                es_ip_interino=True,
+            ).exists()
+        )
+    )
+
+    participate = es_ip or bool(
+        inv and Dedicacion.objects.filter(proyecto=proyecto, investigador=inv).exists()
+    )
+
+    if not puede_ver_nivel(
+        request.user,
+        proyecto.confidencialidad,
+        es_participante_proyecto=participate,
+        rol_activo=getattr(request, "rol_activo", None),
+        es_ip_proyecto=es_ip,
+    ):
+        raise PermissionDenied("No tienes permiso para consultar las tareas de este proyecto.")
+
     return proyecto
 
-def puede_gestionar_tareas(usuario, proyecto):
+def puede_gestionar_tareas(request, proyecto):
 
     """
 
@@ -92,7 +119,8 @@ def puede_gestionar_tareas(usuario, proyecto):
 
     """
 
-    if not usuario.is_authenticated:
+    usuario = request.user
+    if not usuario.is_authenticated or not usuario.is_active:
 
         return False
 
@@ -100,21 +128,21 @@ def puede_gestionar_tareas(usuario, proyecto):
 
         return False
 
-    if usuario.is_staff:
-
+    codigo = rol_activo_codigo(request)
+    if codigo in ("ADMIN", "GERENTE"):
         return True
 
-    return Investigador.objects.filter(
+    inv = Investigador.objects.filter(usuario=usuario).first()
+    if not inv:
+        return False
 
-        usuario=usuario,
+    if proyecto.investigador_principal_id == inv.pk:
+        return True
 
-        pk=proyecto.investigador_principal_id
+    
+def exigir_permiso_gestion(request, proyecto):
 
-    ).exists()
-
-def exigir_permiso_gestion(usuario, proyecto):
-
-    if not puede_gestionar_tareas(usuario, proyecto):
+    if not puede_gestionar_tareas(request, proyecto):
 
         raise PermissionDenied(
 
@@ -253,6 +281,8 @@ def obtener_descendientes(tarea):
 def tareas_proyecto(request, proyecto_id):
 
     proyecto = obtener_proyecto_tareas(
+
+        request,
 
         proyecto_id
 
@@ -399,7 +429,7 @@ def tareas_proyecto(request, proyecto_id):
 
         "puede_gestionar": puede_gestionar_tareas(
 
-            request.user,
+            request,
 
             proyecto
 
@@ -429,13 +459,15 @@ def crear_tarea(request, proyecto_id):
 
     proyecto = obtener_proyecto_tareas(
 
+        request,
+
         proyecto_id
 
     )
 
     exigir_permiso_gestion(
 
-        request.user,
+        request,
 
         proyecto
 
@@ -519,13 +551,15 @@ def editar_tarea(request, proyecto_id, tarea_id):
 
     proyecto = obtener_proyecto_tareas(
 
+        request,
+
         proyecto_id
 
     )
 
     exigir_permiso_gestion(
 
-        request.user,
+        request,
 
         proyecto
 
@@ -617,13 +651,15 @@ def finalizar_tarea(request, proyecto_id, tarea_id):
 
     proyecto = obtener_proyecto_tareas(
 
+        request,
+
         proyecto_id
 
     )
 
     exigir_permiso_gestion(
 
-        request.user,
+        request,
 
         proyecto
 
@@ -693,13 +729,15 @@ def reabrir_tarea(request, proyecto_id, tarea_id):
 
     proyecto = obtener_proyecto_tareas(
 
+        request,
+
         proyecto_id
 
     )
 
     exigir_permiso_gestion(
 
-        request.user,
+        request,
 
         proyecto
 
@@ -779,13 +817,15 @@ def eliminar_tarea(request, proyecto_id, tarea_id):
 
     proyecto = obtener_proyecto_tareas(
 
+        request,
+
         proyecto_id
 
     )
 
     exigir_permiso_gestion(
 
-        request.user,
+        request,
 
         proyecto
 
@@ -897,7 +937,7 @@ def gantt_proyecto(request, proyecto_id):
     de consulta de obtener_proyecto_tareas() y las de edición mediante
     puede_gestionar_tareas(), al igual que el listado existente.
     """
-    proyecto = obtener_proyecto_tareas(proyecto_id)
+    proyecto = obtener_proyecto_tareas(request, proyecto_id)
 
     # La escala afecta únicamente a la anchura visual de cada día.
     escalas = {"dia": 34, "semana": 17, "mes": 8}
@@ -916,7 +956,7 @@ def gantt_proyecto(request, proyecto_id):
     contexto = {
         "proyecto": proyecto,
         "tareas": tareas,
-        "puede_gestionar": puede_gestionar_tareas(request.user, proyecto),
+        "puede_gestionar": puede_gestionar_tareas(request, proyecto),
         "escala": escala,
         "gantt_ancho": 0,
         "gantt_semanal": pixeles_dia * 7,
@@ -1035,7 +1075,7 @@ def gantt_proyecto(request, proyecto_id):
 # COMENTARIOS INDIVIDUALES DE TAREAS
 # ==========================================
 
-def puede_comentar_tarea(usuario, proyecto, tarea):
+def puede_comentar_tarea(request, proyecto, tarea):
     """
     Se puede publicar solo en proyectos en proceso y siendo:
     - Administrador / superadministrador según la configuración actual is_staff.
@@ -1045,7 +1085,9 @@ def puede_comentar_tarea(usuario, proyecto, tarea):
 
     La lectura usa la misma política que el listado de tareas existente.
     """
-    if not usuario.is_authenticated or proyecto.estado != "PROCESO":
+
+    usuario = request.user
+    if not usuario.is_authenticated or proyecto.estado != "PROCESO" or not usuario.is_active:
         return False
 
     if puede_gestionar_tareas(usuario, proyecto):
@@ -1066,9 +1108,9 @@ def puede_comentar_tarea(usuario, proyecto, tarea):
 @login_required
 def comentarios_tarea(request, proyecto_id, tarea_id):
     """Historial de comentarios de UNA tarea, también si es subtarea."""
-    proyecto = obtener_proyecto_tareas(proyecto_id)
+    proyecto = obtener_proyecto_tareas(request, proyecto_id)
     tarea = obtener_tarea(proyecto, tarea_id)
-    puede_comentar = puede_comentar_tarea(request.user, proyecto, tarea)
+    puede_comentar = puede_comentar_tarea(request, proyecto, tarea)
 
     if request.method == "POST":
         if not puede_comentar:
@@ -1124,7 +1166,7 @@ def editar_comentario_tarea(
     comentario_id
 ):
 
-    proyecto = obtener_proyecto_tareas(proyecto_id)
+    proyecto = obtener_proyecto_tareas(request, proyecto_id)
     tarea = obtener_tarea(proyecto, tarea_id)
 
     comentario = get_object_or_404(
@@ -1135,7 +1177,7 @@ def editar_comentario_tarea(
 
     # El usuario debe tener permiso para comentar.
     if not puede_comentar_tarea(
-        request.user,
+        request,
         proyecto,
         tarea
     ):
@@ -1198,7 +1240,7 @@ def eliminar_comentario_tarea(
     comentario_id
 ):
 
-    proyecto = obtener_proyecto_tareas(proyecto_id)
+    proyecto = obtener_proyecto_tareas(request, proyecto_id)
     tarea = obtener_tarea(proyecto, tarea_id)
 
     comentario = get_object_or_404(
@@ -1208,7 +1250,7 @@ def eliminar_comentario_tarea(
     )
 
     if not puede_comentar_tarea(
-        request.user,
+        request,
         proyecto,
         tarea
     ):

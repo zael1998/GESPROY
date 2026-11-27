@@ -357,7 +357,7 @@
                                         <button
                                             class="validadores-boton"
                                             type="submit"
-                                            {% if not investigador.usuario.is_active or investigador.usuario.is_staff or investigador.usuario.rol == 'ADMIN' %}
+                                            {% if not investigador.usuario.is_active or investigador.usuario.is_staff or investigador.es_admin %}
                                                 disabled
                                                 title="Solo se autorizan investigadores activos que no sean administradores"
                                             {% endif %}>

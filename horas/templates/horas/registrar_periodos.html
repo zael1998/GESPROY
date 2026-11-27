@@ -11,7 +11,6 @@ Registrar horas por periodos - Gesproy
 <link rel="stylesheet"
       href="{% static 'css/horas_periodos.css' %}">
 
-
 <style>
     .hp-imputacion[hidden] {
         display: none !important;
@@ -62,7 +61,6 @@ Registrar horas por periodos - Gesproy
     .hp-aviso i {
         font-size: 14px;
     }
-
 
     /* AVISOS DE ERROR */
     .hp-aviso-error {
@@ -181,26 +179,51 @@ Registrar horas por periodos - Gesproy
         margin-top: 3px;
     }
 
-    /* TOTAL DE HORAS */
+    /* =========================================
+       TOTAL DE HORAS DEL PERIODO
+       ========================================= */
+
     .hp-total {
-        padding: 9px 13px !important;
+        padding: 10px 13px !important;
         border-radius: 8px;
         background: #f0fdfa !important;
         border: 1px solid #99f6e4 !important;
+        box-sizing: border-box;
+    }
+
+    .hp-total-linea {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        box-sizing: border-box;
     }
 
-    .hp-total span {
+    .hp-total-linea span {
         font-size: 12px;
     }
 
-    .hp-total strong {
+    .hp-total-linea strong {
         font-size: 18px !important;
         color: #0f766e !important;
+        white-space: nowrap;
+        text-align: right;
+    }
+
+    .hp-progreso {
+        width: 100%;
+        height: 7px;
+        margin-top: 9px;
+        overflow: hidden;
+        border-radius: 10px;
+        background: #ccfbf1;
+    }
+
+    .hp-progreso-barra {
+        width: 0%;
+        height: 100%;
+        border-radius: 10px;
+        background: #0d9488;
+        transition: width 0.25s ease;
     }
 
     /* BOTONES */
@@ -254,9 +277,17 @@ Registrar horas por periodos - Gesproy
             padding: 10px !important;
         }
 
-        .hp-total {
-            flex-direction: row !important;
-            align-items: center !important;
+        .hp-total-linea {
+            flex-direction: row;
+            align-items: center;
+        }
+
+        .hp-total-linea span {
+            font-size: 11px;
+        }
+
+        .hp-total-linea strong {
+            font-size: 16px !important;
         }
 
         .hp-acciones {
@@ -527,18 +558,34 @@ Registrar horas por periodos - Gesproy
         </div>
 
 
-        <!-- RESUMEN -->
+        <!-- RESUMEN DE HORAS -->
 
-        <div class="hp-total">
+        <div class="hp-total"
+             id="hp-resumen-total"
+             data-base="{{ horas_registradas_mes|stringformat:'s' }}"
+             data-capacidad="{{ capacidad_periodo|stringformat:'s' }}">
 
-            <span>
-                <i class="bi bi-calculator"></i>
-                Total de horas del periodo
-            </span>
+            <div class="hp-total-linea">
 
-            <strong id="hp-total-horas">
-                0,00 h
-            </strong>
+                <span>
+                    <i class="bi bi-calculator"></i>
+                    Total de horas del periodo
+                </span>
+
+                <strong id="hp-total-horas">
+                    0,00 / 0,00 h
+                </strong>
+
+            </div>
+
+            <div class="hp-progreso">
+
+                <div
+                    class="hp-progreso-barra"
+                    id="hp-progreso-barra"
+                ></div>
+
+            </div>
 
         </div>
 
@@ -596,8 +643,32 @@ document.addEventListener("DOMContentLoaded", function () {
         "hp-total-horas"
     );
 
+    const barraProgreso = document.getElementById(
+        "hp-progreso-barra"
+    );
+
+    const resumenTotal = document.getElementById(
+        "hp-resumen-total"
+    );
+
     const formulario = document.getElementById(
         "hp-formulario"
+    );
+
+    const fechaInicio = document.getElementById(
+        "id_fecha"
+    );
+
+    const fechaFin = document.getElementById(
+        "id_fecha_fin"
+    );
+
+    const horasBase = Number(
+        resumenTotal.dataset.base.replace(",", ".")
+    );
+
+    const capacidadMensual = Number(
+        resumenTotal.dataset.capacidad.replace(",", ".")
     );
 
 
@@ -638,12 +709,12 @@ document.addEventListener("DOMContentLoaded", function () {
 
 
     // ======================================
-    // CALCULAR TOTAL DE HORAS
+    // CALCULAR TOTAL DE HORAS DEL MES
     // ======================================
 
     function calcularTotal() {
 
-        let total = 0;
+        let nuevasHoras = 0;
 
         imputaciones.forEach(function (fila) {
 
@@ -659,18 +730,38 @@ document.addEventListener("DOMContentLoaded", function () {
                 campoHoras.value.replace(",", ".")
             );
 
-            if (!Number.isNaN(valor)) {
-                total += valor;
+            if (
+                campoHoras.value.trim() !== ""
+                && Number.isFinite(valor)
+            ) {
+                nuevasHoras += valor;
             }
 
         });
 
-        totalHoras.textContent = (
-            total.toLocaleString("es-ES", {
+        const total = horasBase + nuevasHoras;
+
+        const formato = function (valor) {
+
+            return valor.toLocaleString("es-ES", {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2
-            }) + " h"
-        );
+            });
+
+        };
+
+        totalHoras.textContent =
+            formato(total) + " / "
+            + formato(capacidadMensual) + " h";
+
+        const porcentaje = capacidadMensual > 0
+            ? Math.min(
+                (total / capacidadMensual) * 100,
+                100
+            )
+            : 0;
+
+        barraProgreso.style.width = porcentaje + "%";
 
     }
 
@@ -702,14 +793,6 @@ document.addEventListener("DOMContentLoaded", function () {
     // ======================================
 
     formulario.addEventListener("submit", function (evento) {
-
-        const fechaInicio = document.getElementById(
-            "id_fecha"
-        );
-
-        const fechaFin = document.getElementById(
-            "id_fecha_fin"
-        );
 
         if (!fechaInicio.value) {
 

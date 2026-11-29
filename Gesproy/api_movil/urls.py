@@ -4,6 +4,7 @@ from . import views
 from . import horas_views
 from . import editar_horas_views
 from . import tareas_views
+from . import comentarios_views
 
 
 urlpatterns = [
@@ -55,6 +56,16 @@ urlpatterns = [
         "proyectos/<int:proyecto_id>/tareas/<int:tarea_id>/",
         tareas_views.gestionar_tarea,
         name="api_gestionar_tarea",
+    ),
+    path(
+        "proyectos/<int:proyecto_id>/tareas/<int:tarea_id>/comentarios/",
+        comentarios_views.comentarios_tarea,
+        name="api_comentarios_tarea",
+    ),
+    path(
+        "proyectos/<int:proyecto_id>/tareas/<int:tarea_id>/comentarios/<int:comentario_id>/",
+        comentarios_views.gestionar_comentario,
+        name="api_gestionar_comentario",
     ),
     path(
         "proyectos/<int:proyecto_id>/tareas/<int:tarea_id>/<str:accion>/",

@@ -1,11 +1,8 @@
 import json
 
-from decimal import Decimal
-
-from django import forms
+from django.contrib.auth.decorators import login_not_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Sum
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
@@ -15,62 +12,42 @@ from horas.models import (
     CierreMensualHoras,
     HistorialValidacionHoras,
 )
+
+from horas.registros import EditarRegistroForm
 from usuarios.models import Investigador
-
-
-# ==========================================
-# FORMULARIO DE EDICIÓN
-# ==========================================
-
-class EditarHorasAPIForm(forms.Form):
-
-    horas = forms.DecimalField(
-        min_value=Decimal("0.01"),
-        max_value=Decimal("24"),
-        max_digits=5,
-        decimal_places=2,
-    )
-
-    descripcion = forms.CharField(
-        required=False,
-    )
 
 
 # ==========================================
 # FUNCIONES AUXILIARES
 # ==========================================
 
+
 def buscar_registro(usuario, registro_id, bloqueo=False):
 
     consulta = RegistroHoras.objects.filter(
         investigador__usuario=usuario
-    ).select_related(
-        "tarea__proyecto"
-    )
+    ).select_related("tarea__proyecto")
 
     if bloqueo:
         consulta = consulta.select_for_update()
 
-    return consulta.filter(
-        pk=registro_id
-    ).first()
+    return consulta.filter(pk=registro_id).first()
+
+
+# ==========================================
+# COMPROBAR PERMISOS
+# ==========================================
 
 
 def motivo_bloqueo(registro, eliminar=False):
 
     if registro.validado:
-        return (
-            "Este registro ya está validado. "
-            "Solicita su reapertura."
-        )
+        return "Este registro ya está validado. Solicita su reapertura."
 
     proyecto = registro.tarea.proyecto
 
     if proyecto.estado != "PROCESO":
-        return (
-            "Solo puedes modificar registros "
-            "de proyectos en proceso."
-        )
+        return "Solo puedes modificar registros de proyectos en proceso."
 
     mes_cerrado = CierreMensualHoras.objects.filter(
         investigador_id=registro.investigador_id,
@@ -80,26 +57,24 @@ def motivo_bloqueo(registro, eliminar=False):
     ).exists()
 
     if mes_cerrado:
-        return (
-            "Este mes está cerrado. "
-            "Solicita su reapertura."
-        )
+        return "Este mes está cerrado. Solicita su reapertura."
 
     if eliminar:
-
-        tiene_historial = (
-            HistorialValidacionHoras.objects.filter(
-                registro=registro
-            ).exists()
-        )
+        tiene_historial = HistorialValidacionHoras.objects.filter(
+            registro=registro
+        ).exists()
 
         if tiene_historial:
             return (
-                "Este registro conserva historial de "
-                "validación y no puede eliminarse."
+                "Este registro conserva historial de validación y no puede eliminarse."
             )
 
     return None
+
+
+# ==========================================
+# CONVERTIR REGISTRO A JSON
+# ==========================================
 
 
 def datos_registro(registro):
@@ -107,6 +82,8 @@ def datos_registro(registro):
     return {
         "id": registro.pk,
         "fecha": registro.fecha.isoformat(),
+        "fecha_fin": (registro.fecha_fin.isoformat() if registro.fecha_fin else None),
+        "es_periodo": registro.fecha_fin is not None,
         "horas": str(registro.horas),
         "descripcion": registro.descripcion,
         "validado": registro.validado,
@@ -125,6 +102,8 @@ def datos_registro(registro):
 # CONSULTAR, EDITAR O ELIMINAR
 # ==========================================
 
+
+@login_not_required
 @require_http_methods(["GET", "PATCH", "DELETE"])
 @csrf_protect
 def gestionar_registro(request, registro_id):
@@ -140,7 +119,6 @@ def gestionar_registro(request, registro_id):
     # ======================================
 
     if request.method == "GET":
-
         registro = buscar_registro(
             request.user,
             registro_id,
@@ -154,26 +132,26 @@ def gestionar_registro(request, registro_id):
 
         puede_editar = motivo_bloqueo(registro) is None
 
-        puede_eliminar = (
-            motivo_bloqueo(registro, eliminar=True)
-            is None
-        )
+        puede_eliminar = motivo_bloqueo(registro, eliminar=True) is None
 
-        return JsonResponse({
-            "registro": datos_registro(registro),
-            "puede_editar": puede_editar,
-            "puede_eliminar": puede_eliminar,
-        })
+        return JsonResponse(
+            {
+                "registro": datos_registro(registro),
+                "puede_editar": puede_editar,
+                "puede_eliminar": puede_eliminar,
+            }
+        )
 
     # ======================================
     # EDITAR O ELIMINAR
     # ======================================
 
     with transaction.atomic():
-
-        investigador = Investigador.objects.select_for_update().filter(
-            usuario=request.user
-        ).first()
+        investigador = (
+            Investigador.objects.select_for_update()
+            .filter(usuario=request.user)
+            .first()
+        )
 
         if investigador is None:
             return JsonResponse(
@@ -207,34 +185,27 @@ def gestionar_registro(request, registro_id):
             )
 
         # ==================================
-        # ELIMINAR
+        # ELIMINAR REGISTRO
         # ==================================
 
         if eliminar:
-
             try:
                 registro.delete()
 
             except ValidationError as error:
                 return JsonResponse(
-                    {
-                        "error": "; ".join(error.messages)
-                    },
+                    {"error": "; ".join(error.messages)},
                     status=400,
                 )
 
-            return JsonResponse({
-                "mensaje": "Registro eliminado correctamente."
-            })
+            return JsonResponse({"mensaje": "Registro eliminado correctamente."})
 
         # ==================================
-        # EDITAR
+        # RECIBIR LOS DATOS DE REACT
         # ==================================
 
         try:
-            datos = json.loads(
-                request.body.decode("utf-8")
-            )
+            datos = json.loads(request.body.decode("utf-8"))
 
         except (ValueError, UnicodeDecodeError):
             return JsonResponse(
@@ -248,7 +219,28 @@ def gestionar_registro(request, registro_id):
                 status=400,
             )
 
-        formulario = EditarHorasAPIForm(datos)
+        # ==================================
+        # PREPARAR LOS DATOS DEL FORMULARIO
+        # ==================================
+
+        datos_formulario = {
+            "fecha": datos.get("fecha", registro.fecha.isoformat()),
+            "fecha_fin": datos.get(
+                "fecha_fin",
+                registro.fecha_fin.isoformat() if registro.fecha_fin else None,
+            ),
+            "horas": datos.get("horas", str(registro.horas)),
+            "descripcion": datos.get("descripcion", registro.descripcion),
+        }
+
+        # ==================================
+        # VALIDAR MEDIANTE EL FORMULARIO WEB
+        # ==================================
+
+        formulario = EditarRegistroForm(
+            datos_formulario,
+            registro=registro,
+        )
 
         if not formulario.is_valid():
             return JsonResponse(
@@ -259,41 +251,33 @@ def gestionar_registro(request, registro_id):
                 status=400,
             )
 
-        nuevas_horas = formulario.cleaned_data["horas"]
+        datos_limpios = formulario.cleaned_data
 
-        # Sumamos todas las horas de ese día,
-        # excluyendo el registro que estamos editando.
+        # ==================================
+        # ACTUALIZAR REGISTRO
+        # ==================================
 
-        otras_horas = RegistroHoras.objects.filter(
-            investigador=investigador,
-            fecha=registro.fecha,
-        ).exclude(
-            pk=registro.pk
-        ).aggregate(
-            total=Sum("horas")
-        )["total"] or Decimal("0.00")
+        registro.fecha = datos_limpios["fecha"]
 
-        total_dia = otras_horas + nuevas_horas
+        if formulario.es_periodo:
+            registro.fecha_fin = datos_limpios["fecha_fin"]
 
-        if total_dia > Decimal("24.00"):
-            return JsonResponse(
-                {
-                    "error": (
-                        "La suma de horas del día supera "
-                        "el límite de 24 horas."
-                    )
-                },
-                status=400,
-            )
+        else:
+            registro.fecha_fin = None
 
-        registro.horas = nuevas_horas
-        registro.descripcion = (
-            formulario.cleaned_data["descripcion"]
-        )
+        registro.horas = datos_limpios["horas"]
+
+        registro.descripcion = datos_limpios["descripcion"]
+
+        # ==================================
+        # GUARDAR EN LA BASE DE DATOS
+        # ==================================
 
         try:
             registro.save(
                 update_fields=[
+                    "fecha",
+                    "fecha_fin",
                     "horas",
                     "descripcion",
                 ]
@@ -301,13 +285,13 @@ def gestionar_registro(request, registro_id):
 
         except ValidationError as error:
             return JsonResponse(
-                {
-                    "error": "; ".join(error.messages)
-                },
+                {"error": "; ".join(error.messages)},
                 status=400,
             )
 
-        return JsonResponse({
-            "mensaje": "Registro actualizado correctamente.",
-            "registro": datos_registro(registro),
-        })
+        return JsonResponse(
+            {
+                "mensaje": "Registro actualizado correctamente.",
+                "registro": datos_registro(registro),
+            }
+        )

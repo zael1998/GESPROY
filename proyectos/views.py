@@ -3,11 +3,10 @@ from django import forms
 from django.shortcuts import render, get_object_or_404, redirect
 from django.conf import settings
 from django.utils import timezone
-from django.db.models import Sum, Prefetch, Q, Count
+from django.db.models import Sum, Prefetch, Q, Count, F
 from django.db.models.deletion import ProtectedError
 from django.db.models.functions import Lower
 from django.views.decorators.http import require_POST
-from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from decimal import Decimal
@@ -16,10 +15,6 @@ from datetime import date
 from horas.models import Tarea, RegistroHoras
 from django.db import transaction
 from django.contrib import messages
-from django.db.models import F, Q
-from django.db.models.functions import Lower
-from django.core.paginator import Paginator
-from decimal import Decimal
 import json
 from urllib.request import Request, urlopen
 from urllib.error import URLError
@@ -245,16 +240,13 @@ def lista_proyectos(request):
 
 # PROYECTOS SOLICITADOS
 
-
 @login_required
 def proyectos_solicitados(request):
-
     proyectos = Proyecto.objects.filter(
         estado="SOLICITADO"
     ).select_related("organismo")
 
     proyectos = proyectos_visibles_para(request, proyectos)
-
 
     # BÚSQUEDA
     busqueda = request.GET.get("q", "").strip()
@@ -355,13 +347,13 @@ def proyectos_solicitados(request):
     )
 
 
+# PROYECTOS EN NEGOCIACIÓN
 
 @login_required
 def proyectos_en_negociacion(request):
-
     proyectos = Proyecto.objects.filter(
         estado="NEGOCIACION"
-    )
+    ).select_related("organismo")
 
     proyectos = proyectos_visibles_para(request, proyectos)
 
@@ -463,10 +455,14 @@ def proyectos_en_negociacion(request):
         }
     )
 
+
 # PROYECTOS EN PROCESO
 
 @login_required
 def proyectos_en_proceso(request):
+    proyectos = Proyecto.objects.filter(
+        estado="PROCESO"
+    ).select_related("organismo")
 
     proyectos = proyectos_visibles_para(request, proyectos)
 
@@ -568,7 +564,6 @@ def proyectos_en_proceso(request):
     }
 
     # CALCULAR PORCENTAJES PARA TODOS LOS PROYECTOS FILTRADOS
-
     hoy = timezone.localdate()
 
     for proyecto in proyectos_lista:
@@ -669,17 +664,16 @@ def proyectos_en_proceso(request):
         }
     )
 
+
 # PROYECTOS FINALIZADOS
 
 @login_required
 def proyectos_finalizados(request):
-
     proyectos = Proyecto.objects.filter(
         estado="FINALIZADO"
     ).select_related("organismo")
 
     proyectos = proyectos_visibles_para(request, proyectos)
-
 
     # ORGANISMOS: excluir el registro antiguo "Sin definir"
     organismos = Organismo.objects.exclude(
@@ -781,11 +775,11 @@ def proyectos_finalizados(request):
         }
     )
 
+
 # PROYECTOS DENEGADOS
 
 @login_required
 def proyectos_denegados(request):
-
     proyectos = Proyecto.objects.filter(
         estado="DENEGADO"
     ).select_related("organismo")
@@ -885,7 +879,6 @@ def proyectos_denegados(request):
 
 @login_required
 def proyectos_en_definicion(request):
-
     proyectos = Proyecto.objects.filter(
         estado="DEFINICION"
     )
@@ -2885,7 +2878,7 @@ def gestion_validadores(request):
         accion = request.POST.get("accion")
 
         if accion == "activar":
-            if investigador.usuario.is_staff or investigador.tiene_rol("ADMIN"):
+            if investigador.usuario.is_staff or investigador.usuario.es_admin:
                 messages.error(
                     request,
                     "Los administradores no pueden ser validadores de horas.",
@@ -3067,13 +3060,13 @@ def gestion_validadores(request):
     )
 
 
-
 @login_required
 @rol_activo_requerido("ADMIN", "GERENTE")
 def panel_administracion(request):
+
     return render(
         request,
-        "proyectos/panel_administracion.html",
+        "proyectos/panel_administracion.html"
     )
 
 
@@ -3166,6 +3159,7 @@ def gestion_socios(request):
         }
     )
 
+
 # ==========================================
 # AÑADIR SOCIO
 # ==========================================
@@ -3200,7 +3194,6 @@ def anadir_socio(request):
 # ==========================================
 # ADMINISTRACIÓN DE TIPOS DE PROYECTO
 # ==========================================
-
 
 @login_required
 @rol_activo_requerido("ADMIN", "GERENTE")
@@ -3267,6 +3260,7 @@ def gestion_tipos_proyecto(request):
             "orden": orden,
         }
     )
+    
 
 # ==========================================
 # ADMINISTRACIÓN DE ORGANISMOS
@@ -3337,11 +3331,11 @@ def gestion_organismos(request):
             "orden": orden,
         }
     )
+    
 
 # ==========================================
 # ADMINISTRACIÓN DE TIPOS DE PARTICIPACIÓN
 # ==========================================
-
 
 @login_required
 @rol_activo_requerido("ADMIN", "GERENTE")
@@ -3408,7 +3402,7 @@ def gestion_tipos_participacion(request):
             "orden": orden,
         }
     )
-
+    
 
 # ==========================================
 # ADMINISTRACIÓN DE ÁREAS
@@ -3706,6 +3700,7 @@ def mis_proyectos(request):
             "parametros_paginacion": parametros_paginacion,
         }
     )
+    
 
 # ==========================================
 # ADMINISTRACIÓN DE LÍNEAS DE INVESTIGACIÓN
@@ -3828,6 +3823,7 @@ def gestion_lineas_investigacion(request):
             "disponibilidad": disponibilidad,
         }
     )
+
 
 # ==========================================
 # VALIDAR PRESUPUESTO DISPONIBLE
@@ -4368,7 +4364,6 @@ def gestionar_asignaciones_linea(request, linea_id):
 # LISTADO GENERAL DE PROYECTOS
 # ==========================================
 
-
 @login_required
 def listado_proyectos(request):
 
@@ -4377,7 +4372,7 @@ def listado_proyectos(request):
         "tipo_proyecto"
     )
 
-    # VISIBILIDAD SEGÚN EL USUARIO
+    # VISIBILIDAD SEGÚN EL ROL ACTIVO Y LA CONFIDENCIALIDAD
     proyectos = proyectos_visibles_para(request, proyectos)
 
     # BÚSQUEDA
@@ -4671,6 +4666,7 @@ def listado_proyectos(request):
             "orden": orden,
         }
     )
+    
 
 # ==========================================
 # CALENDARIO LABORAL

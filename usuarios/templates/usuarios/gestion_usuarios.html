@@ -97,9 +97,21 @@
                             {% if tipo == "admin" %}selected{% endif %}>
                             Admin
                         </option>
+                        <option value="gerente"
+                            {% if tipo == "gerente" %}selected{% endif %}>
+                            Gerente
+                        </option>
+                        <option value="administrativo"
+                            {% if tipo == "administrativo" %}selected{% endif %}>
+                            Administrativo
+                        </option>
                         <option value="investigador"
                             {% if tipo == "investigador" %}selected{% endif %}>
                             Investigador
+                        </option>
+                        <option value="visor"
+                            {% if tipo == "visor" %}selected{% endif %}>
+                            Visor
                         </option>
                     </select>
                 </div>
@@ -223,7 +235,6 @@
         <div class="gu-tabla-desplazable">
 
             <table class="gu-tabla">
-                <thead><tr><th>Usuario</th><th>Roles de Cuenta</th><th>Estado</th><th>Acciones</th></tr></thead>
                 <thead>
                     <tr>
                         <th>Usuario</th>
@@ -234,32 +245,89 @@
                 </thead>
 
                 <tbody>
-                {% for cuenta in pagina %}
-                <tr>
-                    <td>
-                        <div class="gu-identidad">
-                            <span class="gu-avatar"><i class="bi bi-person"></i></span>
-                            <span><strong>{{ cuenta.get_full_name|default:cuenta.username }}</strong><small>@{{ cuenta.username }}{% if cuenta.email %} · {{ cuenta.email }}{% endif %}</small></span>
-                        </div>
-                    </td>
-                    <td>
-                        {% if cuenta.is_superuser %}<span class="gu-insignia gu-super"><i class="bi bi-shield-lock"></i> Superadmin</span>
-                        {% elif cuenta.is_staff %}<span class="gu-insignia gu-admin"><i class="bi bi-shield-check"></i> Admin</span>
-                        {% else %}<span class="gu-insignia gu-normal">Investigador</span>{% endif %}
-                    </td>
-                    <td>{% if cuenta.is_active %}<span class="gu-estado gu-activo">Activa</span>{% else %}<span class="gu-estado gu-inactivo">Inactiva</span>{% endif %}</td>
-                    <td>
-                        {% if cuenta.puede_administrarse %}
-                            <div class="gu-acciones-fila">
-                                <a href="{% url 'editar_usuario' cuenta.pk %}" class="gu-accion"><i class="bi bi-pencil-square"></i> Editar</a>
-                                <a href="{% url 'cambiar_clave_usuario' cuenta.pk %}" class="gu-accion"><i class="bi bi-key"></i> Clave</a>
-                            </div>
-                        {% else %}<span class="gu-protegida"><i class="bi bi-lock"></i> Protegida</span>{% endif %}
-                    </td>
-                </tr>
-                {% empty %}
-                <tr><td colspan="4" class="gu-vacio">No se han encontrado usuarios con esos criterios.</td></tr>
-                {% endfor %}
+                    {% for cuenta in pagina %}
+                        <tr>
+                            <td>
+                                <div class="gu-identidad">
+                                    <span class="gu-avatar">
+                                        <i class="bi bi-person"></i>
+                                    </span>
+
+                                    <span>
+                                        <strong>
+                                            {{ cuenta.get_full_name|default:cuenta.username }}
+                                        </strong>
+                                        <small>
+                                            @{{ cuenta.username }}{% if cuenta.email %} · {{ cuenta.email }}{% endif %}
+                                        </small>
+                                    </span>
+                                </div>
+                            </td>
+
+                            <td>
+                                {% if cuenta.is_superuser %}
+                                    <span class="gu-insignia gu-super">
+                                        <i class="bi bi-shield-lock"></i>
+                                        Superadmin
+                                    </span>
+                                {% endif %}
+                                {% for rol in cuenta.roles.all %}
+                                    {% if rol.code == "ADMIN" %}
+                                        <span class="gu-insignia gu-admin">
+                                            <i class="bi bi-shield-check"></i>
+                                            {{ rol.nombre }}
+                                        </span>
+                                    {% else %}
+                                        <span class="gu-insignia gu-normal">
+                                            {{ rol.nombre }}
+                                        </span>
+                                    {% endif %}
+                                {% empty %}
+                                    {% if not cuenta.is_superuser %}
+                                        <span class="gu-insignia gu-normal">Sin rol</span>
+                                    {% endif %}
+                                {% endfor %}
+                            </td>
+
+                            <td>
+                                {% if cuenta.is_active %}
+                                    <span class="gu-estado gu-activo">Activa</span>
+                                {% else %}
+                                    <span class="gu-estado gu-inactivo">Inactiva</span>
+                                {% endif %}
+                            </td>
+
+                            <td>
+                                {% if cuenta.puede_administrarse %}
+                                    <div class="gu-acciones-fila">
+                                        <a href="{% url 'editar_usuario' cuenta.pk %}"
+                                           class="gu-accion">
+                                            <i class="bi bi-pencil-square"></i>
+                                            Editar
+                                        </a>
+
+                                        <a href="{% url 'cambiar_clave_usuario' cuenta.pk %}"
+                                           class="gu-accion">
+                                            <i class="bi bi-key"></i>
+                                            Clave
+                                        </a>
+                                    </div>
+                                {% else %}
+                                    <span class="gu-protegida">
+                                        <i class="bi bi-lock"></i>
+                                        Protegida
+                                    </span>
+                                {% endif %}
+                            </td>
+                        </tr>
+
+                    {% empty %}
+                        <tr>
+                            <td colspan="4" class="gu-vacio">
+                                No se han encontrado usuarios con esos criterios.
+                            </td>
+                        </tr>
+                    {% endfor %}
                 </tbody>
             </table>
 

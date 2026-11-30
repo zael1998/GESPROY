@@ -54,9 +54,8 @@
                     {% if request.rol_activo %}
                         {% if request.roles_usuario|length > 1 %}
                             <form method="post" action="{% url 'cambiar_rol_activo' %}" class="cuenta-selector-rol-form">
-                                
                                 {% csrf_token %}
-                                <input type="hidden" name="next" value="{{request.get_full_path}}">
+                                <input type="hidden" name="next" value="{{ request.get_full_path }}">
                                 <label for="selector-rol-activo" class="cuenta-fecha-actual" style="gap: 0.35rem; cursor: pointer;">
                                     <i class="bi bi-person-badge" aria-hidden="true"></i>
                                     <select id="selector-rol-activo"
@@ -81,16 +80,19 @@
                     {% endif %}
 
                     <div class="cuenta-usuario-cabecera" aria-label="Opciones de la cuenta">
-                        {% if request.rol_activo and request.rol_activo.code == 'ADMIN' %}
-                        <a href="{% url 'mi_cambiar_clave' %}"
-                           class="cuenta-usuario-icono"
-                           title="Cambiar mi contraseña"
-                           aria-label="Cambiar contraseña de mi cuenta">
-                            <i class="bi bi-person-lock" aria-hidden="true"></i>
-                        </a>
-                        <a href="{% url 'mi_perfil' %}"
-                           class="cuenta-usuario-nombre"
-                           title="Editar mis datos personales">
+
+                        {% if request.user.is_staff or request.user.is_superuser %}
+
+                            <a href="{% url 'mi_cambiar_clave' %}"
+                               class="cuenta-usuario-icono"
+                               title="Cambiar mi contraseña"
+                               aria-label="Cambiar contraseña de mi cuenta">
+                                <i class="bi bi-person-lock" aria-hidden="true"></i>
+                            </a>
+
+                            <a href="{% url 'mi_perfil' %}"
+                               class="cuenta-usuario-nombre"
+                               title="Editar mis datos personales">
 
                         {% else %}
 
@@ -111,7 +113,13 @@
                             {% else %}
                                 {{ request.user.username }}
                             {% endif %}
-                        {% if request.rol_activo and request.rol_activo.code == 'ADMIN' %}</a>{% else %}</span>{% endif %}
+
+                        {% if request.user.is_staff or request.user.is_superuser %}
+                            </a>
+                        {% else %}
+                            </span>
+                        {% endif %}
+
                     </div>
                 </div>
             {% endif %}
@@ -178,8 +186,9 @@
                     <i class="bi bi-journal-text"></i>
                     Publicaciones
                 </a>
-                <!-- OPCIONES DE ADMINISTRADOR-->
-                {% if request.rol_activo and request.rol_activo.code == 'ADMIN' %}
+
+                <!-- OPCIONES DE ADMINISTRADOR -->
+                {% if request.rol_activo and request.rol_activo.code == 'ADMIN' or request.rol_activo and request.rol_activo.code == 'GERENTE' %}
 
                     <a href="{% url 'panel_administracion' %}"
                        class="gesproy-enlace {% if request.resolver_match.url_name == 'panel_administracion' or request.resolver_match.url_name == 'gestion_validadores' or request.resolver_match.url_name == 'gestion_usuarios' or request.resolver_match.url_name == 'crear_usuario' or request.resolver_match.url_name == 'editar_usuario' or request.resolver_match.url_name == 'cambiar_clave_usuario' %}activo{% endif %}">
@@ -217,41 +226,54 @@
 
     <!-- ==========================================
          NAVEGACIÓN SECUNDARIA DE HORAS
-         Única navegación: no se duplican pestañas en las páginas.
-         El acceso real también se verifica en las vistas Django.
-    ==========================================-->
-    {% if request.resolver_match.namespace == 'horas' and request.resolver_match.url_name == 'inicio_horas' or request.resolver_match.namespace == 'horas' and request.resolver_match.url_name == 'mis_horas' or request.resolver_match.namespace == 'horas' and request.resolver_match.url_name == 'registrar_periodos' or request.resolver_match.namespace == 'horas' and request.resolver_match.url_name == 'validar_horas' or request.resolver_match.namespace == 'horas' and request.resolver_match.url_name == 'informe_horas' %}
-    <nav class="gesproy-subnav" aria-label="Secciones de horas">
-        <div class="gesproy-subnav-contenido">
-            <span class="gesproy-subnav-titulo">Horas</span>
-            <a href="{% url 'horas:inicio_horas' %}"
-               class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'inicio_horas' %}activo{% endif %}">
-                <i class="bi bi-house"></i> Inicio
-            </a>
-            {% if not request.rol_activo or request.rol_activo.code != 'VISOR' and request.rol_activo.code != 'ADMINISTRATIVO' %}
+    ========================================== -->
+
+    {% if request.resolver_match.namespace == 'horas' and request.resolver_match.url_name == 'inicio_horas' or request.resolver_match.namespace == 'horas' and request.resolver_match.url_name == 'mis_horas' or request.resolver_match.namespace == 'horas' and request.resolver_match.url_name == 'validar_horas' or request.resolver_match.namespace == 'horas' and request.resolver_match.url_name == 'informe_horas' %}
+
+        <nav class="gesproy-subnav" aria-label="Secciones de horas">
+
+            <div class="gesproy-subnav-contenido">
+
+                <span class="gesproy-subnav-titulo">Horas</span>
+
+                <a href="{% url 'horas:inicio_horas' %}"
+                   class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'inicio_horas' %}activo{% endif %}">
+                    <i class="bi bi-house"></i> Inicio
+                </a>
+
+                {% if not request.rol_activo or request.rol_activo.code != 'VISOR' and request.rol_activo.code != 'ADMINISTRATIVO' %}
                 <a href="{% url 'horas:mis_horas' %}"
-                   class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'mis_horas' or request.resolver_match.url_name == 'registrar_periodos' %}activo{% endif %}">
+                   class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'mis_horas' %}activo{% endif %}">
                     <i class="bi bi-calendar-check"></i> Mis horas
                 </a>
-            {% endif %}
-            {% if request.rol_activo and request.rol_activo.code == 'INVESTIGADOR' and request.user.investigador.puede_validar_horas or request.rol_activo and request.rol_activo.code == 'USUARIO' and request.user.investigador.puede_validar_horas %}
-                <a href="{% url 'horas:validar_horas' %}"
-                   class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'validar_horas' %}activo{% endif %}">
-                    <i class="bi bi-check2-square"></i> Validar horas
+                {% endif %}
+
+                {% if request.rol_activo and request.rol_activo.code == 'INVESTIGADOR' and request.user.investigador.puede_validar_horas %}
+
+                    <a href="{% url 'horas:validar_horas' %}"
+                       class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'validar_horas' %}activo{% endif %}">
+                        <i class="bi bi-check2-square"></i> Validar horas
+                    </a>
+
+                {% endif %}
+
+                <a href="{% url 'horas:informe_horas' %}"
+                   class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'informe_horas' %}activo{% endif %}">
+                    <i class="bi bi-bar-chart-line"></i> Informe
                 </a>
-            {% endif %}
-            <a href="{% url 'horas:informe_horas' %}"
-               class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'informe_horas' %}activo{% endif %}">
-                <i class="bi bi-bar-chart-line"></i> Informe
-            </a>
-        </div>
-    </nav>
-{% endif %}
-<!-- ==========================================
+
+            </div>
+        </nav>
+
+    {% endif %}
+
+
+    <!-- ==========================================
          NAVEGACIÓN SECUNDARIA DE ADMINISTRACIÓN
     ========================================== -->
 
-    {% if request.rol_activo and request.rol_activo.code == 'ADMIN' %}
+    {% if request.rol_activo and request.rol_activo.code == 'ADMIN' or request.rol_activo and request.rol_activo.code == 'GERENTE' %}
+
         {% if request.resolver_match.url_name == 'panel_administracion' or request.resolver_match.url_name == 'gestion_validadores' or request.resolver_match.url_name == 'gestion_usuarios' or request.resolver_match.url_name == 'crear_usuario' or request.resolver_match.url_name == 'editar_usuario' or request.resolver_match.url_name == 'cambiar_clave_usuario' %}
 
             <nav class="gesproy-subnav" aria-label="Secciones de administración">
@@ -273,7 +295,7 @@
                     </a>
 
                     <a href="{% url 'gestion_validadores' %}"
-                       class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'gestion_validadores' %}activo{% endif %}">
+                       class="gesproy-subnav-enlace {% if request.resolver_match.url_name == 'gestion_validadores' or request.resolver_match.url_name == 'gestion_usuarios' or request.resolver_match.url_name == 'crear_usuario' or request.resolver_match.url_name == 'editar_usuario' or request.resolver_match.url_name == 'cambiar_clave_usuario' %}activo{% endif %}">
                         <i class="bi bi-person-check"></i>
                         Gestión de validadores
                     </a>
@@ -338,10 +360,12 @@
                     <i class="bi bi-x-circle"></i>
                     Denegados
                 </a>
-                <!-- AÑADIR PROYECTO: SOLO ADMINISTRADORES-->
+
+                <!-- AÑADIR PROYECTO -->
                 {% if request.rol_activo and request.rol_activo.code != 'VISOR' %}
+
                     <a href="{% url 'crear_proyecto' %}"
-                        class="gesproy-subnav-enlace gesproy-subnav-enlace--anadir {% if request.resolver_match.url_name == 'crear_proyecto' %}activo{% endif %}">
+                       class="gesproy-subnav-enlace gesproy-subnav-enlace--anadir {% if request.resolver_match.url_name == 'crear_proyecto' %}activo{% endif %}">
                         <i class="bi bi-plus-circle"></i>
                         Añadir
                     </a>

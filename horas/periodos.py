@@ -11,7 +11,6 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 
 from proyectos.models import Proyecto, NivelConfidencialidad
-
 from usuarios.models import Investigador
 from usuarios.permisos import denegar_rol_activo, rol_activo_codigo
 
@@ -261,7 +260,6 @@ RegistroPeriodoFormSet = formset_factory(
 
 @login_required
 @denegar_rol_activo("VISOR", "ADMINISTRATIVO")
-
 def registrar_periodos(request):
 
     investigador = Investigador.objects.filter(
@@ -278,7 +276,7 @@ def registrar_periodos(request):
 
     if rol_activo_codigo(request) not in ("ADMIN", "GERENTE"):
         proyectos = proyectos.exclude(
-            confidencialidad = NivelConfidencialidad.RESTRINGIDO
+            confidencialidad=NivelConfidencialidad.RESTRINGIDO
         )
 
     if request.method == "POST":

@@ -65,18 +65,16 @@
                     {{ formulario.fichero.errors }}
                 </div>
                 <div class="ap-campo">
-                    <label for="{{formulario.confidencialidad.id_for_label}}">
-                        {{formulario.confidencialidad.label}}
-                    </label>
-                    {{formulario.confidencialidad}}
-                    {% if formulario.confidencialidad.errors %}
-                        <div class="ap-error">{{formulario.confidencialidad.errors}}</div>
-                    {% endif %}
-                </div>
-                <div class="ap-campo">
                     <label for="{{ formulario.comentario.id_for_label }}">Comentario</label>
                     {{ formulario.comentario }}
                     {{ formulario.comentario.errors }}
+                </div>
+                <div class="ap-campo">
+                    <label for="{{ formulario.confidencialidad.id_for_label }}">{{ formulario.confidencialidad.label }}</label>
+                    {{ formulario.confidencialidad }}
+                    {% if formulario.confidencialidad.errors %}
+                        <div class="ap-error">{{ formulario.confidencialidad.errors }}</div>
+                    {% endif %}
                 </div>
                 <label class="ap-check">{{ formulario.descomprimir_zip }} Descomprimir ZIP y crear sus carpetas</label>
                 {{ formulario.descomprimir_zip.errors }}
@@ -94,13 +92,14 @@
                     <label for="nombre-carpeta">Nombre de la carpeta</label>
                     <input required maxlength="100" id="nombre-carpeta" class="ap-input" name="nombre" placeholder="Ej. Documentación técnica">
                 </div>
-                <select name="confidencialidad" class="ap-input" aria-label="Nivel de confidencialidad">
-                    {% for valor, etiqueta in niveles_confidencialidad %}
-                        <option value="{{ valor }}" {% if valor == proyecto.confidencialidad %}selected{% endif %}>
-                            {{ etiqueta }}
-                        </option>
-                    {% endfor %}
-                </select>
+                <div class="ap-campo">
+                    <label for="confidencialidad-carpeta">Nivel de confidencialidad</label>
+                    <select name="confidencialidad" id="confidencialidad-carpeta" class="ap-input" aria-label="Nivel de confidencialidad">
+                        {% for valor, etiqueta in niveles_confidencialidad %}
+                            <option value="{{ valor }}" {% if valor == proyecto.confidencialidad %}selected{% endif %}>{{ etiqueta }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
                 <button class="ap-boton ap-secundario" type="submit">Crear carpeta</button>
             </form>
         </div>

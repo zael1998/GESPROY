@@ -97,6 +97,17 @@ Añadir proyecto - Gesproy
                         </div>
                     </div>
 
+                    <div class="fila-formulario">
+                        <label for="{{ formulario.confidencialidad.id_for_label }}">
+                            Nivel de confidencialidad
+                        </label>
+
+                        <div class="campo-formulario">
+                            {{ formulario.confidencialidad }}
+                            {{ formulario.confidencialidad.errors }}
+                        </div>
+                    </div>
+
                 </div>
 
                 <!-- COLUMNA DERECHA: ÁREAS -->
@@ -119,19 +130,6 @@ Añadir proyecto - Gesproy
 
                 </div>
 
-            </div>
-
-
-            <div class="fila-formulario">
-                <label for="{{ formulario.confidencialidad.id_for_label }}">
-                    Nivel de confidencialidad
-                    {% if formulario.areas.field.required %}*{% endif %}
-                </label>
-
-                <div class="campo-formulario">
-                    {{ formulario.confidencialidad }}
-                    {{ formulario.areas.errors }}
-                </div>
             </div>
 
             <!-- COMENTARIOS -->

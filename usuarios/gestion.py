@@ -29,6 +29,8 @@ from .models import Usuario, Rol
 
 logger = logging.getLogger(__name__)
 
+ROLES_FILTRABLES = {"ADMIN", "GERENTE", "ADMINISTRATIVO", "INVESTIGADOR", "VISOR"}
+
 
 def _exigir_administrador(usuario):
     if not (usuario.is_authenticated and usuario.is_active and
@@ -129,12 +131,12 @@ class EditarUsuarioForm(forms.ModelForm):
             self.fields["roles"].initial = self.instance.roles.all()
         _estilizar_formulario(self)
 
-
     def clean_dni(self):
         dni = self.cleaned_data.get("dni")
         if not dni:
             return None
         return dni.strip().upper().replace("-","").replace(" ","")
+
 
 @login_required
 @require_http_methods(["GET"])
@@ -157,10 +159,9 @@ def gestion_usuarios(request):
     if por_pagina not in opciones_por_pagina:
         por_pagina = 20
 
-    cuentas = Usuario.objects.prefetch_related("roles").all()
+    cuentas = Usuario.objects.prefetch_related("roles")
 
     # Búsqueda
-
     if busqueda:
         cuentas = cuentas.filter(
             Q(username__icontains=busqueda)
@@ -169,13 +170,11 @@ def gestion_usuarios(request):
             | Q(email__icontains=busqueda)
         )
 
-    # Filtro por tipo de cuenta
+    # Filtro por tipo de cuenta (superadministrador técnico o rol funcional)
     if tipo == "superadmin":
         cuentas = cuentas.filter(is_superuser=True)
-    elif tipo == "admin":
-        cuentas = cuentas.filter(is_staff=True, is_superuser=False)
-    elif tipo == "investigador":
-        cuentas = cuentas.filter(is_staff=False, is_superuser=False)
+    elif tipo.upper() in ROLES_FILTRABLES:
+        cuentas = cuentas.filter(roles__code=tipo.upper()).distinct()
 
     # Filtro por estado
     if estado == "activa":
@@ -225,6 +224,7 @@ def gestion_usuarios(request):
         "total_resultados": paginador.count,
         "parametros_paginacion": parametros_paginacion,
     })
+
 
 @login_required
 @require_http_methods(["GET", "POST"])

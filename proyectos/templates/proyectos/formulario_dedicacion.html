@@ -222,6 +222,31 @@
 
                 </div>
 
+                <!-- IP INTERINO -->
+
+                <div class="ficha-dedicacion-campo">
+
+                    <label>Investigador principal interino</label>
+
+                    <div class="ficha-dedicacion-checkbox">
+
+                        {{ formulario.es_ip_interino }}
+
+                        <label for="{{ formulario.es_ip_interino.id_for_label }}">
+                            {{ formulario.es_ip_interino.label }}
+                        </label>
+
+                    </div>
+
+                    {{ formulario.es_ip_interino.errors }}
+
+                    <span class="ficha-dedicacion-ayuda">
+                        Solo el administrador, el gerente o el IP titular pueden
+                        asignar este permiso.
+                    </span>
+
+                </div>
+
             </div>
 
             <p class="ficha-dedicacion-ayuda">

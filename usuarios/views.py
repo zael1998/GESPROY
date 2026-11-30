@@ -1,12 +1,11 @@
 from django.contrib.auth import get_user_model
+from django.core.paginator import Paginator
+from django.db.models import Q
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.shortcuts import render, get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.contrib import messages
-
-from django.core.paginator import Paginator
-from django.db.models import Q
 
 from .forms import CrearInvestigadorForm
 from .permisos import rol_activo_requerido
@@ -18,7 +17,6 @@ def es_admin(user):
     return user.is_authenticated and user.is_staff
 
 
-
 @login_required
 @require_POST
 def cambiar_rol_activo(request):
@@ -28,6 +26,11 @@ def cambiar_rol_activo(request):
         request.session["rol_activo"] = rol.code
         messages.info(request, f"Vista cambiada al rol: {rol}.")
 
+    destino = request.POST.get("next", "")
+    if destino and url_has_allowed_host_and_scheme(
+        destino, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(destino)
     return redirect("mis_proyectos")
 
 @login_required
@@ -58,13 +61,9 @@ def gestion_investigadores(request):
     administrador = request.GET.get("administrador", "")
 
     if administrador == "si":
-        investigadores = investigadores.filter(
-            Q(is_staff=True) | Q(roles__code="ADMIN")
-        ).distinct()
+        investigadores = investigadores.filter(is_staff=True)
     elif administrador == "no":
-        investigadores = investigadores.filter(
-            is_staff=False
-        ).exclude(roles__code="ADMIN")
+        investigadores = investigadores.filter(is_staff=False)
 
     # FILTRO POR ESTADO
     estado = request.GET.get("estado", "")
@@ -117,6 +116,7 @@ def gestion_investigadores(request):
             "orden": orden,
         }
     )
+
 
 @login_required
 @rol_activo_requerido("ADMIN")

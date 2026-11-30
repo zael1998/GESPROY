@@ -12,11 +12,11 @@ from horas.models import CierreMensualHoras, HistorialValidacionHoras, RegistroH
 
 class ValidacionHorasTests(TestCase):
     def setUp(self):
-        self.rol_admin = Rol.objects.create_user(
+        self.rol_admin, _ = Rol.objects.get_or_create(
             code="ADMIN", defaults={"nombre": "Administrador"}
         )
 
-        self.rol_investigador = Rol.objects.get_or_create(
+        self.rol_investigador, _ = Rol.objects.get_or_create(
             code="INVESTIGADOR", defaults={"nombre": "Investigador"}
         )
 
@@ -29,7 +29,7 @@ class ValidacionHorasTests(TestCase):
             username="validador_prueba", password="prueba",
         )
 
-        self.validador.usuario.roles.add(self.rol_investigador)
+        self.validador_usuario.roles.add(self.rol_investigador)
         self.validador = self.validador_usuario.investigador
         self.validador.puede_validar_horas = True
         self.validador.save()

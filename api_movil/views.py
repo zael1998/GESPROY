@@ -36,7 +36,12 @@ def datos_usuario(usuario):
         "username": usuario.username,
         "first_name": usuario.first_name,
         "last_name": usuario.last_name,
-        "rol": usuario.rol,
+        "rol": (
+            "ADMIN"
+            if usuario.is_staff or usuario.is_superuser
+            else next(iter(usuario.roles.values_list("code", flat=True)), "")
+        ),
+        "roles": list(usuario.roles.values_list("code", flat=True)),
         "es_administrador": (
             usuario.is_staff or usuario.is_superuser
         ),

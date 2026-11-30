@@ -104,28 +104,6 @@
         margin-top: 3px;
     }
 
-    .gu-pagina.gu-estrecha .gu-roles-campo ul {
-        list-style: none;
-        padding: 0;
-        margin: 4px 0 0;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 14px;
-    }
-
-    .gu-pagina.gu-estrecha .gu-roles-campo label {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        margin: 0;
-        font-weight: 500;
-    }
-
-    .gu-pagina.gu-estrecha .gu-roles-campo input[type="checkbox"] {
-        width: auto;
-        min-height: auto;
-    }
-
     @media (max-width: 650px) {
         .gu-pagina.gu-estrecha {
             width: calc(100% - 24px);
@@ -148,8 +126,6 @@
             flex: 1;
             text-align: center;
         }
-
-        
     }
 </style>
 {% endblock %}
@@ -195,61 +171,8 @@
                     {{ formulario.non_field_errors }}
                 </div>
             {% endif %}
-            {% if formulario.non_field_errors %}
-                <div class="gu-mensaje gu-error" role="alert">
-                    {{ formulario.non_field_errors }}
-                </div>
-            {% endif %}
 
-            <div class="gu-fila-dos">
-                {% if es_creacion %}
-                    <div class="gu-campo">
-                        <label for="{{ formulario.username.id_for_label }}">Nombre de usuario</label>
-                        {{ formulario.username }}
-                        {{ formulario.username.errors }}
-                    </div>
-                {% else %}
-                    <div class="gu-campo">
-                        <label>Nombre de usuario</label>
-                        <div class="gu-valor-fijo">{{ objetivo.username }}</div>
-                    </div>
-                {% endif %}
-
-                <div class="gu-campo">
-                    <label for="{{ formulario.dni.id_for_label }}">DNI/NIE</label>
-                    {{ formulario.dni }}
-                    {{ formulario.dni.errors }}
-                </div>
-            </div>
-
-            <div class="gu-fila-dos">
-                <div class="gu-campo">
-                    <label for="{{ formulario.first_name.id_for_label }}">Nombre</label>
-                    {{ formulario.first_name }}
-                    {{ formulario.first_name.errors }}
-                </div>
-
-                <div class="gu-campo">
-                    <label for="{{ formulario.last_name.id_for_label }}">Apellidos</label>
-                    {{ formulario.last_name }}
-                    {{ formulario.last_name.errors }}
-                </div>
-            </div>
-
-            <div class="gu-campo">
-                <label for="{{ formulario.email.id_for_label }}">Correo electrónico</label>
-                {{ formulario.email }}
-                {{ formulario.email.errors }}
-            </div>
-
-            <div class="gu-campo gu-roles-campo">
-                <label for="{{ formulario.roles.id_for_label }}">Roles de la cuenta</label>
-                {{ formulario.roles }}
-                {{ formulario.roles.errors }}
-                {% if not request.user.is_superuser %}
-                    <small>Solo los superadministradores pueden nombrar o retirar administradores.</small>
-                {% endif %}
-            </div>
+            {% if es_creacion %}
                 <div class="gu-fila-dos">
                     <div class="gu-campo">
                         <label for="{{ formulario.username.id_for_label }}">Nombre de usuario</label>
@@ -258,9 +181,9 @@
                     </div>
 
                     <div class="gu-campo">
-                        <label for="{{ formulario.rol_cuenta.id_for_label }}">Rol de la cuenta</label>
-                        {{ formulario.rol_cuenta }}
-                        {{ formulario.rol_cuenta.errors }}
+                        <label>Roles de la cuenta</label>
+                        {{ formulario.roles }}
+                        {{ formulario.roles.errors }}
                         {% if not request.user.is_superuser %}
                             <small>Solo los superadministradores pueden nombrar o retirar administradores.</small>
                         {% endif %}
@@ -274,15 +197,23 @@
                     </div>
 
                     <div class="gu-campo">
-                        <label for="{{ formulario.rol_cuenta.id_for_label }}">Rol de la cuenta</label>
-                        {{ formulario.rol_cuenta }}
-                        {{ formulario.rol_cuenta.errors }}
+                        <label>Roles de la cuenta</label>
+                        {{ formulario.roles }}
+                        {{ formulario.roles.errors }}
                         {% if not request.user.is_superuser %}
                             <small>Solo los superadministradores pueden nombrar o retirar administradores.</small>
                         {% endif %}
                     </div>
                 </div>
             {% endif %}
+
+            <div class="gu-fila-dos">
+                <div class="gu-campo">
+                    <label for="{{ formulario.dni.id_for_label }}">DNI/NIE</label>
+                    {{ formulario.dni }}
+                    {{ formulario.dni.errors }}
+                </div>
+            </div>
 
             <div class="gu-fila-dos">
                 <div class="gu-campo">

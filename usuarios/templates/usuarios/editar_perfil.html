@@ -79,11 +79,14 @@
                 <div class="cuenta-campo">
                     {% if request.user.is_superuser %}
                         <span class="cuenta-rol">Superadministrador</span>
-                    {% elif request.user.is_staff %}
-                        <span class="cuenta-rol">Administrador</span>
-                    {% else %}
-                        <span class="cuenta-rol">Investigador</span>
                     {% endif %}
+                    {% for rol in request.roles_usuario %}
+                        <span class="cuenta-rol">{{ rol.nombre }}</span>
+                    {% empty %}
+                        {% if not request.user.is_superuser %}
+                            <span class="cuenta-rol">Sin rol</span>
+                        {% endif %}
+                    {% endfor %}
                     <p class="cuenta-ayuda">Por seguridad no puedes cambiar tus propios permisos.</p>
                 </div>
             </div>

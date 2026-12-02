@@ -4,4 +4,4 @@ psycopg==3.3.6
 sqlparse==0.6.0
 tzdata==2026.4
 djangorestframework==3.18.3
-ldap3==VERSION_INSTALADA
+ldap3

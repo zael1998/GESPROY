@@ -5,6 +5,7 @@ from . import horas_views
 from . import editar_horas_views
 from . import tareas_views
 from . import comentarios_views
+from . import validacion_horas_views
 
 
 urlpatterns = [
@@ -91,6 +92,24 @@ urlpatterns = [
         "horas/periodos/",
         horas_views.registrar_horas_periodo,
         name="api_registrar_horas_periodo",
+    ),
+    # ======================================
+    # VALIDACIÓN DE HORAS (SOLO VALIDADORES AUTORIZADOS)
+    # ======================================
+    path(
+        "horas/validacion/",
+        validacion_horas_views.consultar_validacion,
+        name="api_consultar_validacion",
+    ),
+    path(
+        "horas/validacion/registros/<int:registro_id>/",
+        validacion_horas_views.validar_registro,
+        name="api_validar_registro",
+    ),
+    path(
+        "horas/validacion/mes/",
+        validacion_horas_views.validar_mes,
+        name="api_validar_mes",
     ),
     # ======================================
     # EDICIÓN Y ELIMINACIÓN

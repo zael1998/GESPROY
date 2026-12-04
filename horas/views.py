@@ -139,6 +139,8 @@ def puede_gestionar_tareas(request, proyecto):
     if proyecto.investigador_principal_id == inv.pk:
         return True
 
+    return False
+
     
 def exigir_permiso_gestion(request, proyecto):
 
@@ -1090,7 +1092,7 @@ def puede_comentar_tarea(request, proyecto, tarea):
     if not usuario.is_authenticated or proyecto.estado != "PROCESO" or not usuario.is_active:
         return False
 
-    if puede_gestionar_tareas(usuario, proyecto):
+    if puede_gestionar_tareas(request, proyecto):
         return True
 
     if tarea.responsable_investigador_id and Investigador.objects.filter(

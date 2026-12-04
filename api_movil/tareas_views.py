@@ -130,12 +130,12 @@ def tareas_proyecto(request, proyecto_id):
     if request.method == "POST":
         with transaction.atomic():
             proyecto, _ = obtener_proyecto(request, proyecto_id, bloquear=True)
-            if not puede_gestionar_tareas(request.user, proyecto):
+            if not puede_gestionar_tareas(request, proyecto):
                 return error_json("No tienes permiso para gestionar las tareas.", 403)
             return guardar_tarea(request, proyecto)
 
     proyecto, investigador = obtener_proyecto(request, proyecto_id)
-    puede_gestionar = puede_gestionar_tareas(request.user, proyecto)
+    puede_gestionar = puede_gestionar_tareas(request, proyecto)
     puede_imputar = (
         proyecto.estado == "PROCESO"
         and investigador is not None
@@ -189,7 +189,7 @@ def tareas_proyecto(request, proyecto_id):
 def gestionar_tarea(request, proyecto_id, tarea_id):
     with transaction.atomic():
         proyecto, _ = obtener_proyecto(request, proyecto_id, bloquear=True)
-        if not puede_gestionar_tareas(request.user, proyecto):
+        if not puede_gestionar_tareas(request, proyecto):
             return error_json("No tienes permiso para gestionar las tareas.", 403)
         tarea = get_object_or_404(
             Tarea.objects.select_for_update(), pk=tarea_id, proyecto=proyecto
@@ -216,7 +216,7 @@ def cambiar_estado_tarea(request, proyecto_id, tarea_id, accion):
         return error_json("Acción no disponible.", 404)
     with transaction.atomic():
         proyecto, _ = obtener_proyecto(request, proyecto_id, bloquear=True)
-        if not puede_gestionar_tareas(request.user, proyecto):
+        if not puede_gestionar_tareas(request, proyecto):
             return error_json("No tienes permiso para gestionar las tareas.", 403)
         tarea = get_object_or_404(
             Tarea.objects.select_for_update(), pk=tarea_id, proyecto=proyecto

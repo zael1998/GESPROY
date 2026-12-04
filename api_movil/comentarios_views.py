@@ -66,7 +66,7 @@ def validar_comentario(request):
 def comentarios_tarea(request, proyecto_id, tarea_id):
     if request.method == "GET":
         proyecto, tarea = contexto(request, proyecto_id, tarea_id)
-        permitido = puede_comentar_tarea(request.user, proyecto, tarea)
+        permitido = puede_comentar_tarea(request, proyecto, tarea)
         comentarios = (
             ComentarioTarea.objects.filter(tarea=tarea)
             .select_related("autor")
@@ -83,7 +83,7 @@ def comentarios_tarea(request, proyecto_id, tarea_id):
 
     with transaction.atomic():
         proyecto, tarea = contexto(request, proyecto_id, tarea_id, bloquear=True)
-        if not puede_comentar_tarea(request.user, proyecto, tarea):
+        if not puede_comentar_tarea(request, proyecto, tarea):
             return error_json("No tienes permiso para comentar.", 403)
         contenido, error = validar_comentario(request)
         if error is not None:
@@ -112,7 +112,7 @@ def gestionar_comentario(request, proyecto_id, tarea_id, comentario_id):
             ComentarioTarea.objects.select_for_update(), pk=comentario_id, tarea=tarea
         )
         if (
-            not puede_comentar_tarea(request.user, proyecto, tarea)
+            not puede_comentar_tarea(request, proyecto, tarea)
             or comentario.autor_id != request.user.pk
         ):
             return error_json(
